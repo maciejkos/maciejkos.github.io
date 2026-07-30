@@ -154,10 +154,10 @@ canvas.drag{cursor:grabbing} /* toggled while the user is panning */
   <div class="grp"><label>Show</label>
     <span id="provChips" class="chips">
       <button type="button" class="chip on" data-src="grant">Grant</button>
-      <button type="button" class="chip" data-src="adj">Grant-adjacent</button>
-      <button type="button" class="chip" data-src="new">New</button>
-      <button type="button" class="chip" data-src="added">Administrative</button>
-      <button type="button" class="chip" data-src="custom" style="display:none">Custom</button>
+      <button type="button" class="chip on" data-src="adj">Grant-adjacent</button>
+      <button type="button" class="chip on" data-src="new">New</button>
+      <button type="button" class="chip on" data-src="added">Administrative</button>
+      <button type="button" class="chip on" data-src="custom" style="display:none">Custom</button>
     </span>
   </div>
   <!-- Shortcut buttons that overwrite the chip state. They do NOT stay
@@ -901,7 +901,7 @@ deriveData();
 // plus a provenance dropdown) into one: it holds every provenance category
 // (`src` field on a construct) that should currently be visible. Any chip
 // click adds or removes from this set; presets replace it wholesale.
-let activeSrcs = new Set(['grant']);   // default preset: grant only (literally)
+let activeSrcs = new Set(['grant','adj','new','added','custom']);   // default preset: all (matches PRESETS.all)
 let sortC='name', sortS='name', query='';
 // Whether the removal-impact overlay is currently rendered. Auto-enabled by
 // applyPayload whenever the incoming data has at least one removed item.
