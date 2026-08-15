@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EP-133 MIDI Sequencer</title>
+<style>
+  :root{
+    --bg:#111213;
+    --panel:#1a1b1d;
+    --line:#2b2d30;
+    --text:#e8e6e1;
+    --dim:#8a8d93;
+    --accent:#ff6a3d;
+    --on:#3dd68c;
+    --step-off:#232427;
+    --step-on:#ff6a3d;
+    --playhead:#e8e6e1;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+  body{padding:12px 12px 32px; min-height:100vh;}
+  h1{font-size:15px; letter-spacing:.02em; text-transform:uppercase; color:var(--dim);
+    margin:0 0 2px; font-weight:600;}
+  .sub{font-size:12px; color:var(--dim); margin:0 0 14px;}
+
+  .banner{background:#3a1d17; border:1px solid #6b2f20; color:#ffb199;
+    padding:10px 12px; border-radius:8px; font-size:13px; line-height:1.5; margin-bottom:14px;}
+  .banner code{background:#2a140f; padding:1px 5px; border-radius:4px;}
+  .hidden{display:none !important;}
+
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:10px; margin-bottom:12px;}
+  .row{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  .row + .row{margin-top:8px;}
+  label{font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:.04em;}
+  select, input[type=number]{
+    background:#0e0f10; color:var(--text); border:1px solid var(--line);
+    border-radius:6px; padding:7px 8px; font-size:14px; min-width:0;
+  }
+  button{
+    background:#0e0f10; color:var(--text); border:1px solid var(--line);
+    border-radius:6px; padding:9px 14px; font-size:13px; font-weight:600;
+    touch-action:manipulation;
+  }
+  button:active{background:#050506;}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#1a0d06;}
+  button.play{background:var(--on); border-color:var(--on); color:#08221a;}
+  button.stop{background:#d84b4b; border-color:#d84b4b; color:#2a0808;}
+  button.ghost{background:transparent;}
+  #status{font-size:12px; color:var(--dim);}
+
+  .tabs{display:flex; gap:6px;}
+  .tabs button{flex:1; padding:8px 0;}
+  .tabs button.active{background:var(--accent); border-color:var(--accent); color:#1a0d06;}
+
+  .gridwrap{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+  .playhead-row, .pad-row{
+    display:grid;
+    grid-template-columns: 54px repeat(16, minmax(20px,1fr));
+    min-width:480px;
+    gap:3px;
+    margin-bottom:3px;
+  }
+  .playhead-row{margin-bottom:6px;}
+  .ph-spacer{}
+  .ph-dot{height:4px; border-radius:2px; background:var(--line); align-self:center;}
+  .ph-dot.active{background:var(--playhead);}
+  .ph-dot.beat{background:#454749;}
+
+  .pad-label{display:flex; flex-direction:column; justify-content:center;
+    font-size:11px; color:var(--dim); line-height:1.2; padding-left:2px;}
+  .pad-label b{color:var(--text); font-size:13px;}
+  .step{
+    height:26px; border-radius:5px; background:var(--step-off);
+    border:1px solid var(--line);
+  }
+  .step.beat{border-color:#3a3c40;}
+  .step.on{background:var(--step-on); border-color:var(--step-on);}
+  .step.current{outline:2px solid var(--playhead); outline-offset:-2px;}
+
+  .help{font-size:12px; color:var(--dim); line-height:1.6;}
+  .help summary{cursor:pointer; color:var(--text); font-weight:600; font-size:13px;}
+  footer{text-align:center; color:var(--dim); font-size:11px; margin-top:18px;}
+</style>
+</head>
+<body>
+
+<h1>EP-133 Sequencer</h1>
+<div class="sub">Web MIDI → USB → K.O. II</div>
+
+<div id="secureBanner" class="banner hidden">
+  <b>This page can't request MIDI access here.</b><br>
+  Chrome only grants Web MIDI on a secure origin: <code>https://</code> or <code>http://localhost</code>.
+  Opening this file directly (<code>file://…</code>) is blocked. Serve it locally
+  (e.g. Termux: <code>python -m http.server</code> → open <code>http://localhost:8000/</code>)
+  or host it on any HTTPS static host, then open it there.
+</div>
+
+<div class="panel">
+  <div class="row">
+    <button id="connectBtn" class="primary">Enable MIDI</button>
+    <span id="status">Not connected</span>
+  </div>
+  <div class="row">
+    <label for="outputSelect" style="width:100%">Output</label>
+    <select id="outputSelect" style="flex:1"><option>Tap Enable MIDI first</option></select>
+  </div>
+  <div class="row">
+    <div>
+      <label for="channelSelect">Channel</label><br>
+      <select id="channelSelect"></select>
+    </div>
+    <div>
+      <label for="bpm">BPM</label><br>
+      <input type="number" id="bpm" min="20" max="300" value="120" style="width:70px">
+    </div>
+    <button id="panicBtn" class="ghost" style="margin-left:auto">All notes off</button>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="row" style="margin-bottom:2px">
+    <div class="tabs" id="groupTabs" style="flex:1"></div>
+  </div>
+  <div class="row">
+    <button id="playBtn" class="play">▶ Play</button>
+    <button id="clearBtn" class="ghost">Clear group</button>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="gridwrap">
+    <div class="playhead-row" id="playheadRow"></div>
+    <div id="padRows"></div>
+  </div>
+</div>
+
+<details class="help">
+  <summary>Setup notes</summary>
+  <br>
+  1. Connect the K.O. II to your phone with a USB-C cable (no OTG adapter needed on
+  most Android phones — the phone hosts, the K.O. II is class-compliant MIDI).<br>
+  2. Tap <b>Enable MIDI</b> and allow the permission prompt.<br>
+  3. Pick the K.O. II under Output if more than one device shows up.<br>
+  4. Channel 1 works with the K.O. II's default system setting (<code>110 mid chn all</code> —
+  it receives on every channel). Only change it if you've customized MIDI CHN on the device.<br>
+  5. Groups A–D map to MIDI notes 36–83 per the official note map (12 pads each). Pad labels
+  follow that chart's order — the exact top/bottom layout on the physical grid isn't
+  re-verified here, just the note numbers.<br>
+  6. Nothing is saved between reloads — this is in-memory only.
+</details>
+
+<footer>No servers, no network calls at runtime once loaded — just Web MIDI.</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---- constants -----------------------------------------------------
+  const GROUPS = { A:36, B:48, C:60, D:72 };
+  const GROUP_ORDER = ['A','B','C','D'];
+  // order per teenage engineering's official MIDI note map (offsets 0..11 from group base)
+  const PAD_LABELS = ['.','0','↵','1','2','3','4','5','6','7','8','9'];
+  const NUM_STEPS = 16;
+  const NUM_PADS = 12;
+
+  // ---- state -----------------------------------------------------------
+  let midiAccess = null;
+  let output = null;
+  let channel = 1;
+  let currentGroup = 'A';
+  let bpm = 120;
+  let playing = false;
+
+  const patterns = {};
+  GROUP_ORDER.forEach(g=>{
+    patterns[g] = Array.from({length:NUM_PADS}, ()=>Array(NUM_STEPS).fill(false));
+  });
+
+  // scheduler state (lookahead pattern)
+  const lookaheadMs = 25;
+  const scheduleAheadMs = 100;
+  let nextNoteTime = 0;
+  let currentStep = 0;
+  let schedulerTimer = null;
+  let notesInQueue = [];
+  let lastStepDrawn = -1;
+  let rafId = null;
+
+  // ---- dom refs ----------------------------------------------------
+  const secureBanner = document.getElementById('secureBanner');
+  const connectBtn = document.getElementById('connectBtn');
+  const statusEl = document.getElementById('status');
+  const outputSelect = document.getElementById('outputSelect');
+  const channelSelect = document.getElementById('channelSelect');
+  const bpmInput = document.getElementById('bpm');
+  const panicBtn = document.getElementById('panicBtn');
+  const groupTabs = document.getElementById('groupTabs');
+  const playBtn = document.getElementById('playBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const playheadRow = document.getElementById('playheadRow');
+  const padRows = document.getElementById('padRows');
+
+  // ---- secure context check ------------------------------------------
+  if (!window.isSecureContext || !navigator.requestMIDIAccess) {
+    secureBanner.classList.remove('hidden');
+    connectBtn.disabled = true;
+    connectBtn.textContent = 'MIDI unavailable';
+  }
+
+  // ---- build channel select 1-16 -------------------------------------
+  for (let c=1; c<=16; c++){
+    const opt = document.createElement('option');
+    opt.value = c; opt.textContent = 'Ch ' + c;
+    channelSelect.appendChild(opt);
+  }
+  channelSelect.value = 1;
+  channelSelect.addEventListener('change', ()=>{ channel = parseInt(channelSelect.value,10); });
+
+  bpmInput.addEventListener('change', ()=>{
+    const v = parseInt(bpmInput.value,10);
+    bpm = (isFinite(v) && v>0) ? Math.min(300, Math.max(20,v)) : 120;
+    bpmInput.value = bpm;
+  });
+
+  // ---- group tabs -----------------------------------------------------
+  GROUP_ORDER.forEach(g=>{
+    const b = document.createElement('button');
+    b.textContent = 'Group ' + g;
+    b.dataset.group = g;
+    if (g===currentGroup) b.classList.add('active');
+    b.addEventListener('click', ()=>{
+      currentGroup = g;
+      Array.from(groupTabs.children).forEach(c=>c.classList.toggle('active', c.dataset.group===g));
+      renderGrid();
+    });
+    groupTabs.appendChild(b);
+  });
+
+  // ---- grid rendering --------------------------------------------------
+  function renderPlayhead(){
+    playheadRow.innerHTML = '';
+    const spacer = document.createElement('div');
+    playheadRow.appendChild(spacer);
+    for (let s=0; s<NUM_STEPS; s++){
+      const d = document.createElement('div');
+      d.className = 'ph-dot' + (s%4===0 ? ' beat' : '');
+      d.dataset.step = s;
+      playheadRow.appendChild(d);
+    }
+  }
+
+  function renderGrid(){
+    padRows.innerHTML = '';
+    const base = GROUPS[currentGroup];
+    for (let p=0; p<NUM_PADS; p++){
+      const row = document.createElement('div');
+      row.className = 'pad-row';
+      const label = document.createElement('div');
+      label.className = 'pad-label';
+      label.innerHTML = '<b>' + PAD_LABELS[p] + '</b>note ' + (base+p);
+      row.appendChild(label);
+      for (let s=0; s<NUM_STEPS; s++){
+        const cell = document.createElement('div');
+        cell.className = 'step' + (s%4===0 ? ' beat' : '') + (patterns[currentGroup][p][s] ? ' on' : '');
+        cell.dataset.pad = p;
+        cell.dataset.step = s;
+        row.appendChild(cell);
+      }
+      padRows.appendChild(row);
+    }
+  }
+
+  padRows.addEventListener('click', (e)=>{
+    const cell = e.target.closest('.step');
+    if (!cell) return;
+    const p = parseInt(cell.dataset.pad,10);
+    const s = parseInt(cell.dataset.step,10);
+    const on = !patterns[currentGroup][p][s];
+    patterns[currentGroup][p][s] = on;
+    cell.classList.toggle('on', on);
+  });
+
+  renderPlayhead();
+  renderGrid();
+
+  // ---- MIDI connection -----------------------------------------------
+  connectBtn.addEventListener('click', async ()=>{
+    if (!window.isSecureContext || !navigator.requestMIDIAccess) return;
+    try{
+      midiAccess = await navigator.requestMIDIAccess({ sysex:false });
+      statusEl.textContent = 'Connected — pick an output below';
+      populateOutputs();
+      midiAccess.onstatechange = populateOutputs;
+    } catch(err){
+      statusEl.textContent = 'MIDI access denied: ' + err.message;
+    }
+  });
+
+  function populateOutputs(){
+    outputSelect.innerHTML = '';
+    const outs = Array.from(midiAccess.outputs.values());
+    if (outs.length===0){
+      const opt = document.createElement('option');
+      opt.textContent = 'No MIDI outputs found — check the cable';
+      outputSelect.appendChild(opt);
+      output = null;
+      return;
+    }
+    outs.forEach(o=>{
+      const opt = document.createElement('option');
+      opt.value = o.id;
+      opt.textContent = o.name || o.id;
+      outputSelect.appendChild(opt);
+    });
+    output = outs[0];
+    outputSelect.value = outs[0].id;
+  }
+
+  outputSelect.addEventListener('change', ()=>{
+    if (midiAccess) output = midiAccess.outputs.get(outputSelect.value);
+  });
+
+  function noteOn(note, velocity, time){
+    if (!output) return;
+    output.send([0x90 | (channel-1), note, velocity], time);
+  }
+  function noteOff(note, time){
+    if (!output) return;
+    output.send([0x80 | (channel-1), note, 0], time);
+  }
+
+  panicBtn.addEventListener('click', ()=>{
+    if (!output) return;
+    const now = performance.now();
+    GROUP_ORDER.forEach(g=>{
+      const base = GROUPS[g];
+      for (let p=0; p<NUM_PADS; p++) noteOff(base+p, now);
+    });
+  });
+
+  // ---- scheduler (lookahead pattern) -----------------------------------
+  function stepLengthMs(){ return 60000 / bpm / 4; } // 16th notes
+  function gateMs(){ return Math.min(120, stepLengthMs()*0.85); }
+
+  function scheduleStep(stepIndex, time){
+    const base = GROUPS[currentGroup];
+    const pat = patterns[currentGroup];
+    const gate = gateMs();
+    for (let p=0; p<NUM_PADS; p++){
+      if (pat[p][stepIndex]){
+        noteOn(base+p, 100, time);
+        noteOff(base+p, time+gate);
+      }
+    }
+    notesInQueue.push({ step: stepIndex, time });
+  }
+
+  function scheduler(){
+    while (nextNoteTime < performance.now() + scheduleAheadMs){
+      scheduleStep(currentStep, nextNoteTime);
+      nextNoteTime += stepLengthMs();
+      currentStep = (currentStep+1) % NUM_STEPS;
+    }
+  }
+
+  function draw(){
+    const now = performance.now();
+    while (notesInQueue.length && notesInQueue[0].time < now){
+      lastStepDrawn = notesInQueue[0].step;
+      notesInQueue.shift();
+    }
+    Array.from(playheadRow.querySelectorAll('.ph-dot')).forEach(d=>{
+      d.classList.toggle('active', parseInt(d.dataset.step,10)===lastStepDrawn);
+    });
+    Array.from(padRows.querySelectorAll('.step')).forEach(c=>{
+      c.classList.toggle('current', parseInt(c.dataset.step,10)===lastStepDrawn);
+    });
+    if (playing) rafId = requestAnimationFrame(draw);
+  }
+
+  function play(){
+    if (!output){ statusEl.textContent = 'Pick a MIDI output first'; return; }
+    playing = true;
+    currentStep = 0;
+    nextNoteTime = performance.now() + 50;
+    notesInQueue = [];
+    lastStepDrawn = -1;
+    schedulerTimer = setInterval(scheduler, lookaheadMs);
+    rafId = requestAnimationFrame(draw);
+    playBtn.textContent = '■ Stop';
+    playBtn.classList.remove('play'); playBtn.classList.add('stop');
+  }
+
+  function stop(){
+    playing = false;
+    clearInterval(schedulerTimer);
+    cancelAnimationFrame(rafId);
+    const now = performance.now();
+    GROUP_ORDER.forEach(g=>{
+      const base = GROUPS[g];
+      for (let p=0; p<NUM_PADS; p++) noteOff(base+p, now);
+    });
+    Array.from(playheadRow.querySelectorAll('.ph-dot')).forEach(d=>d.classList.remove('active'));
+    Array.from(padRows.querySelectorAll('.step')).forEach(c=>c.classList.remove('current'));
+    playBtn.textContent = '▶ Play';
+    playBtn.classList.remove('stop'); playBtn.classList.add('play');
+  }
+
+  playBtn.addEventListener('click', ()=> playing ? stop() : play());
+
+  clearBtn.addEventListener('click', ()=>{
+    patterns[currentGroup] = Array.from({length:NUM_PADS}, ()=>Array(NUM_STEPS).fill(false));
+    renderGrid();
+  });
+
+})();
+</script>
+</body>
+</html>
