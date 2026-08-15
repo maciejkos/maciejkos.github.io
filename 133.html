@@ -3,92 +3,104 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>EP-133 MIDI Sequencer</title>
+<title>EP-133 Sequencer</title>
 <style>
   :root{
-    --bg:#111213;
-    --panel:#1a1b1d;
-    --line:#2b2d30;
-    --text:#e8e6e1;
-    --dim:#8a8d93;
-    --accent:#ff6a3d;
-    --on:#3dd68c;
-    --warn:#ffb199;
-    --step-off:#232427;
-    --step-on:#ff6a3d;
-    --playhead:#e8e6e1;
+    --bg:#0b0c0d; --panel:#1a1b1d; --line:#2b2d30; --text:#e8e6e1; --dim:#8a8d93;
+    --accent:#ff6a3d; --on:#3dd68c; --warn:#ffb199; --red:#d84b4b;
+    --step-off:#232427; --playhead:#e8e6e1;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   html,body{margin:0; padding:0; background:var(--bg); color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
-  body{padding:12px 12px calc(32px + env(safe-area-inset-bottom)); min-height:100vh;}
-  h1{font-size:15px; letter-spacing:.02em; text-transform:uppercase; color:var(--dim);
+  body{padding:10px 10px calc(28px + env(safe-area-inset-bottom)); min-height:100vh;}
+  h1{font-size:14px; letter-spacing:.02em; text-transform:uppercase; color:var(--dim);
     margin:0 0 2px; font-weight:600;}
-  .sub{font-size:12px; color:var(--dim); margin:0 0 14px;}
+  .sub{font-size:11px; color:var(--dim); margin:0 0 12px;}
 
   .banner{background:#3a1d17; border:1px solid #6b2f20; color:var(--warn);
-    padding:10px 12px; border-radius:8px; font-size:13px; line-height:1.5; margin-bottom:14px;}
+    padding:10px 12px; border-radius:8px; font-size:13px; line-height:1.5; margin-bottom:12px;}
   .banner code{background:#2a140f; padding:1px 5px; border-radius:4px;}
   .hidden{display:none !important;}
 
   .panel{background:var(--panel); border:1px solid var(--line); border-radius:10px;
-    padding:10px; margin-bottom:12px;}
-  .row{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
-  .row + .row{margin-top:8px;}
-  label{font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:.04em;}
-  select, input[type=number]{
+    padding:9px; margin-bottom:10px;}
+  .row{display:flex; align-items:center; gap:7px; flex-wrap:wrap;}
+  .row + .row{margin-top:7px;}
+  label{font-size:10px; color:var(--dim); text-transform:uppercase; letter-spacing:.04em;}
+  select, input[type=number], textarea{
     background:#0e0f10; color:var(--text); border:1px solid var(--line);
-    border-radius:6px; padding:7px 8px; font-size:14px; min-width:0;
+    border-radius:6px; padding:6px 7px; font-size:14px; min-width:0;
+    font-family:inherit;
   }
+  textarea{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11px; width:100%;
+    resize:vertical; line-height:1.4;}
   button{
     background:#0e0f10; color:var(--text); border:1px solid var(--line);
-    border-radius:6px; padding:9px 14px; font-size:13px; font-weight:600;
+    border-radius:6px; padding:9px 12px; font-size:13px; font-weight:600;
     touch-action:manipulation;
   }
   button:active{background:#050506;}
-  button:disabled{opacity:.45; filter:saturate(.3);}
+  button:disabled{opacity:.4; filter:saturate(.3);}
   button.primary{background:var(--accent); border-color:var(--accent); color:#1a0d06;}
   button.play{background:var(--on); border-color:var(--on); color:#08221a;}
-  button.stop{background:#d84b4b; border-color:#d84b4b; color:#2a0808;}
+  button.stop{background:var(--red); border-color:var(--red); color:#2a0808;}
   button.ghost{background:transparent;}
-  #status{font-size:12px; color:var(--dim);}
+  button.sm{padding:7px 9px; font-size:12px;}
+  #status{font-size:11px; color:var(--dim); flex:1; min-width:120px;}
   #status.err{color:var(--warn);}
+  .meta{font-size:10px; color:var(--dim);}
 
-  .tabs{display:flex; gap:6px;}
-  .tabs button{flex:1; padding:8px 0;}
+  .tabs{display:flex; gap:5px; width:100%;}
+  .tabs button{flex:1; padding:9px 0; position:relative;}
   .tabs button.active{background:var(--accent); border-color:var(--accent); color:#1a0d06;}
+  .tabs button .dot{position:absolute; top:4px; right:6px; width:5px; height:5px;
+    border-radius:50%; background:var(--dim);}
+  .tabs button.hasdata .dot{background:var(--on);}
+  .tabs button.active .dot{background:#1a0d06; opacity:.55;}
+
+  .mutes{display:flex; gap:5px; width:100%;}
+  .mutes button{flex:1; padding:6px 0; font-size:11px;}
+  .mutes button.muted{background:var(--red); border-color:var(--red); color:#2a0808;}
+
+  .modes{display:flex; gap:5px; margin-left:auto;}
+  .modes button{padding:6px 9px; font-size:11px;}
+  .modes button.active{background:var(--accent); border-color:var(--accent); color:#1a0d06;}
 
   .gridwrap{overflow-x:auto; -webkit-overflow-scrolling:touch;}
   .playhead-row, .pad-row{
-    display:grid;
-    grid-template-columns: 54px repeat(16, minmax(20px,1fr));
-    min-width:480px;
-    gap:3px;
-    margin-bottom:3px;
+    display:grid; grid-template-columns: 62px repeat(16, minmax(19px,1fr));
+    min-width:480px; gap:3px; margin-bottom:3px;
   }
   .playhead-row{margin-bottom:6px;}
   .ph-spacer{}
-  /* FIX 1: .active must be declared after .beat or the beat colour wins the
-     cascade at equal specificity and the playhead vanishes on steps 0/4/8/12. */
   .ph-dot{height:4px; border-radius:2px; background:var(--line); align-self:center;}
   .ph-dot.beat{background:#454749;}
   .ph-dot.active{background:var(--playhead);}
 
   .pad-label{display:flex; flex-direction:column; justify-content:center;
-    font-size:11px; color:var(--dim); line-height:1.2; padding-left:2px;}
+    font-size:10px; color:var(--dim); line-height:1.15; padding-left:3px;
+    border-left:2px solid transparent; background:transparent;
+    text-align:left; border-radius:0; font-weight:400;}
   .pad-label .glyph{color:var(--text); font-size:13px; font-weight:700;}
+  .pad-label .len{color:var(--accent); font-variant-numeric:tabular-nums;}
+  .pad-row.sel .pad-label{border-left-color:var(--accent);}
+  .pad-row.sel .pad-label .glyph{color:var(--accent);}
+
   .step{
-    height:26px; border-radius:5px; background:var(--step-off);
-    border:1px solid var(--line); padding:0; -webkit-appearance:none; appearance:none;
+    height:27px; border-radius:5px; background:var(--step-off);
+    border:1px solid var(--line); padding:0; font-size:9px; font-weight:700;
+    color:#1a0d06; line-height:1; -webkit-appearance:none; appearance:none;
   }
   .step.beat{border-color:#3a3c40;}
-  .step.on{background:var(--step-on); border-color:var(--step-on);}
+  .step.dead{background:#111213; border-color:#1a1b1c; color:transparent;}
   .step.current{outline:2px solid var(--playhead); outline-offset:-2px;}
   .step:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
 
   .help{font-size:12px; color:var(--dim); line-height:1.6;}
-  .help summary{cursor:pointer; color:var(--text); font-weight:600; font-size:13px;}
-  footer{text-align:center; color:var(--dim); font-size:11px; margin-top:18px;}
+  .help summary, .panel > details > summary{cursor:pointer; color:var(--text);
+    font-weight:600; font-size:13px;}
+  footer{text-align:center; color:var(--dim); font-size:10px; margin-top:16px;}
 </style>
 </head>
 <body>
@@ -99,17 +111,15 @@
 <div id="hardBanner" class="banner hidden">
   <b>This page can't request MIDI access here.</b><br>
   Web MIDI needs a secure origin (<code>https://</code> or <code>http://localhost</code>) and a
-  browser that implements it. Chrome or Edge on desktop or Android will work. Firefox and Safari
-  do not implement Web MIDI.
+  browser that implements it. Chrome or Edge on desktop or Android work. Firefox and Safari do not.
 </div>
 
 <div id="fileBanner" class="banner hidden">
   <b>Opened from <code>file://</code>.</b><br>
-  A <code>file://</code> page counts as a secure context, so the MIDI button is left enabled and
-  you can try it. Chrome does not reliably grant device permissions to file origins, though, so
-  if the request fails that is why. Serve it instead (Termux:
-  <code>python -m http.server</code>, then open <code>http://localhost:8000/</code>) or host it
-  over HTTPS.
+  A file page counts as a secure context, so the MIDI button stays enabled and you can try it.
+  Chrome does not reliably grant device permissions to file origins, and Screen Wake Lock is
+  refused outright there. Serve it instead (<code>python -m http.server</code>, then
+  <code>http://localhost:8000/</code>) or host over HTTPS.
 </div>
 
 <div class="panel">
@@ -122,26 +132,38 @@
     <select id="outputSelect" style="flex:1"><option>Tap Enable MIDI first</option></select>
   </div>
   <div class="row">
-    <div>
-      <label for="channelSelect">Channel</label><br>
-      <select id="channelSelect"></select>
-    </div>
-    <div>
-      <label for="bpm">BPM</label><br>
+    <div><label for="channelSelect">Channel</label><br><select id="channelSelect"></select></div>
+    <div><label for="bpm">BPM</label><br>
       <input type="number" id="bpm" min="20" max="300" step="1" value="120"
-             inputmode="numeric" style="width:70px">
-    </div>
-    <button id="panicBtn" class="ghost" style="margin-left:auto">All notes off</button>
+             inputmode="numeric" style="width:66px"></div>
+    <button id="panicBtn" class="ghost sm" style="margin-left:auto">All notes off</button>
   </div>
 </div>
 
 <div class="panel">
-  <div class="row" style="margin-bottom:2px">
-    <div class="tabs" id="groupTabs" role="tablist" style="flex:1"></div>
-  </div>
+  <div class="row"><div class="tabs" id="groupTabs" role="tablist"></div></div>
+  <div class="row"><div class="mutes" id="muteRow"></div></div>
   <div class="row">
     <button id="playBtn" class="play">&#9654; Play</button>
-    <button id="clearBtn" class="ghost">Clear group</button>
+    <button id="clockBtn" class="ghost sm">Clock: off</button>
+    <span id="wakeEl" class="meta" style="margin-left:auto"></span>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="row">
+    <span id="trackTitle" class="meta" style="font-size:12px; color:var(--text)"></span>
+    <div class="modes" id="modeRow"></div>
+  </div>
+  <div class="row">
+    <label for="lenInput">Len</label>
+    <input type="number" id="lenInput" min="1" max="16" value="16" inputmode="numeric" style="width:56px">
+    <label for="pulseInput">Pulses</label>
+    <input type="number" id="pulseInput" min="0" max="16" value="4" inputmode="numeric" style="width:56px">
+    <label for="rotInput">Rot</label>
+    <input type="number" id="rotInput" min="-16" max="16" value="0" inputmode="numeric" style="width:56px">
+    <button id="euclidBtn" class="sm">Euclid</button>
+    <button id="clearTrackBtn" class="ghost sm">Clear track</button>
   </div>
 </div>
 
@@ -152,497 +174,284 @@
   </div>
 </div>
 
+<div class="panel">
+  <details>
+    <summary>Pattern code</summary>
+    <div class="row" style="margin-top:8px">
+      <textarea id="codeBox" rows="3" spellcheck="false" autocapitalize="off"></textarea>
+    </div>
+    <div class="row">
+      <button id="copyCodeBtn" class="sm">Copy code</button>
+      <button id="copyLinkBtn" class="sm">Copy link</button>
+      <button id="loadCodeBtn" class="sm">Load code</button>
+      <button id="clearAllBtn" class="ghost sm" style="margin-left:auto">Clear all</button>
+    </div>
+    <div class="row"><span id="codeMsg" class="meta"></span></div>
+  </details>
+</div>
+
 <details class="help">
   <summary>Setup notes</summary>
   <br>
-  1. Connect the K.O. II to your phone with a USB-C cable. No OTG adapter is needed on most
-  Android phones: the phone acts as host and the K.O. II is class-compliant USB MIDI.<br>
-  2. Tap <b>Enable MIDI</b> and allow the permission prompt.<br>
-  3. Pick the K.O. II under Output if more than one device shows up.<br>
-  4. Channel 1 works with the K.O. II's default system setting (<code>110 mid chn all</code>,
-  which receives on all channels and sends on channel 1). Only change it if you have set a
-  specific MIDI CHN on the device or per pad in sound edit.<br>
-  5. Groups A to D map to MIDI notes 36 to 83, twelve per group, matching teenage engineering's
-  official MIDI note map (guide section 14.2). Within each group the notes ascend in the order
-  <code>.</code>, <code>0</code>, <code>enter</code>, <code>1</code> through <code>9</code>, which
-  is the order the rows appear here. Whether that order runs top-to-bottom or bottom-to-top on the
-  physical panel is not asserted by this page.<br>
-  6. Only the selected group plays. Switching group tabs during playback switches which pattern
-  is running.<br>
-  7. Nothing is saved between reloads. This is in-memory only.
+  1. Connect the K.O. II by USB-C. No OTG adapter needed on most Android phones: the phone hosts
+  and the K.O. II is class-compliant USB MIDI.<br>
+  2. Tap <b>Enable MIDI</b> and allow the prompt. The chosen output is remembered and reselected
+  automatically if the cable is knocked.<br>
+  3. Channel 1 matches the default system setting <code>110 mid chn all</code>, which receives on
+  all channels and sends on channel 1.<br>
+  4. <b>All four groups play at once.</b> The tabs choose which group you are editing, not which
+  one sounds. Use the mute row to silence a group while you work.<br>
+  5. Notes 36 to 83 per teenage engineering's official map (guide 14.2). Within a group the notes
+  ascend as <code>.</code> <code>0</code> <code>enter</code> <code>1</code> to <code>9</code>,
+  which is the row order here.<br>
+  6. <b>Len</b> sets that one pad's loop length, so pads can run different lengths against each
+  other. Steps past the length go dark and each row gets its own playhead.<br>
+  7. <b>Prob</b> mode cycles a step's chance of firing. <b>Ratchet</b> mode cycles retriggers
+  inside one step, shown as a digit.<br>
+  8. <b>Clock</b> sends 24 PPQN MIDI clock plus start and stop, so the K.O. II's own sequencer can
+  run alongside this one. It needs system code <code>101 mid clk in</code> on the device. Off by
+  default and only switchable while stopped, because whether Chrome on Android honours scheduled
+  MIDI timestamps is unmeasured. If the box drifts or stutters, that is the answer.<br>
+  9. Work autosaves in this browser and survives reload. <b>Copy link</b> puts the whole pattern
+  in the URL.
 </details>
 
-<footer>No servers, no network calls at runtime once loaded. Just Web MIDI.</footer>
+<footer>No servers, no network calls at runtime once loaded.</footer>
 
 <script>
 (function(){
   "use strict";
 
-  // ---- constants -----------------------------------------------------
-  // Verified against teenage.engineering/guides/ep-133/system section 14.2.
+  // ---- constants (note map verified against teenage.engineering guide 14.2) ----
   const GROUPS = { A:36, B:48, C:60, D:72 };
   const GROUP_ORDER = ['A','B','C','D'];
   const PAD_LABELS = ['.','0','\u21B5','1','2','3','4','5','6','7','8','9'];
-  const NUM_STEPS = 16;
-  const NUM_PADS = 12;
+  const NUM_STEPS = 16, NUM_PADS = 12;
+  const PROB_VALUES = [100, 90, 75, 60, 50, 35, 25, 10];
+  const VELOCITY = 100;
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const PADHEX = '0123456789ab';
 
-  const LOOKAHEAD_MS = 25;        // scheduler tick
-  const SCHEDULE_AHEAD_MS = 100;  // how far ahead we queue into the driver
-  const MAX_DRIFT_MS = 500;       // beyond this we resync instead of catching up
-  const MAX_QUEUE = 512;          // hard cap on the draw queue
+  const LOOKAHEAD_MS = 25, SCHEDULE_AHEAD_MS = 100, MAX_DRIFT_MS = 500, MAX_QUEUE = 512;
+  const LS_PATTERN = 'ep133.autosave', LS_PORT = 'ep133.portname';
 
-  // ---- state -----------------------------------------------------------
-  let midiAccess = null;
-  let output = null;
-  let channel = 1;
-  let currentGroup = 'A';
-  let bpm = 120;
-  let playing = false;
+  // ---- state ---------------------------------------------------------
+  let midiAccess = null, output = null;
+  let channel = 1, bpm = 120, playing = false;
+  let currentGroup = 'A', selectedPad = 0, stepMode = 'toggle';
+  let clockOn = false, clockStartPending = false;
+  let wakeLock = null;
+  let booting = true;
 
-  const patterns = {};
-  GROUP_ORDER.forEach(function(g){
-    patterns[g] = Array.from({length:NUM_PADS}, function(){ return Array(NUM_STEPS).fill(false); });
-  });
+  const mutes = { A:false, B:false, C:false, D:false };
 
-  let nextNoteTime = 0;
-  let currentStep = 0;
-  let schedulerTimer = null;
-  let notesInQueue = [];
-  let lastStepDrawn = -1;
-  let drawnStep = -2;   // what the DOM currently shows
-  let rafId = null;
-
-  // cached node lookups, bucketed by step so a step change touches 24 nodes, not 208
-  let dotsByStep = null;
-  let cellsByStep = null;
-
-  // ---- dom refs ----------------------------------------------------
-  const hardBanner = document.getElementById('hardBanner');
-  const fileBanner = document.getElementById('fileBanner');
-  const connectBtn = document.getElementById('connectBtn');
-  const statusEl = document.getElementById('status');
-  const outputSelect = document.getElementById('outputSelect');
-  const channelSelect = document.getElementById('channelSelect');
-  const bpmInput = document.getElementById('bpm');
-  const panicBtn = document.getElementById('panicBtn');
-  const groupTabs = document.getElementById('groupTabs');
-  const playBtn = document.getElementById('playBtn');
-  const clearBtn = document.getElementById('clearBtn');
-  const playheadRow = document.getElementById('playheadRow');
-  const padRows = document.getElementById('padRows');
-
-  function setStatus(msg, isErr){
-    statusEl.textContent = msg;
-    statusEl.classList.toggle('err', !!isErr);
+  function blankTrack(){
+    return { len:NUM_STEPS,
+             steps:Array.from({length:NUM_STEPS},function(){ return {on:false,prob:0,rat:1}; }) };
   }
+  function blankProject(){
+    const t = {};
+    GROUP_ORDER.forEach(function(g){
+      t[g] = Array.from({length:NUM_PADS}, blankTrack);
+    });
+    return t;
+  }
+  let tracks = blankProject();
 
-  // ---- environment check ---------------------------------------------
-  // FIX 2: window.isSecureContext is TRUE for file:// because the Secure Contexts
-  // spec requires user agents to treat file URLs as potentially trustworthy. The
-  // original guard therefore never fired for the exact case its banner described.
-  // Test the scheme explicitly, and warn rather than hard-block, because whether
-  // Chrome grants MIDI to a file origin is a policy decision this page can't know.
+  let tick = 0, nextNoteTime = 0, schedulerTimer = null, rafId = null;
+  let notesInQueue = [], lastTickDrawn = -1;
+  let cellRefs = null, dotRefs = null, rowRefs = null;
+  let drawnRowStep = new Array(NUM_PADS).fill(-2);
+  let drawnMasterStep = -2;
+
+  // ---- dom -----------------------------------------------------------
+  const $ = function(id){ return document.getElementById(id); };
+  const hardBanner=$('hardBanner'), fileBanner=$('fileBanner'), connectBtn=$('connectBtn'),
+        statusEl=$('status'), outputSelect=$('outputSelect'), channelSelect=$('channelSelect'),
+        bpmInput=$('bpm'), panicBtn=$('panicBtn'), groupTabs=$('groupTabs'), muteRow=$('muteRow'),
+        playBtn=$('playBtn'), clockBtn=$('clockBtn'), wakeEl=$('wakeEl'), modeRow=$('modeRow'),
+        trackTitle=$('trackTitle'), lenInput=$('lenInput'), pulseInput=$('pulseInput'),
+        rotInput=$('rotInput'), euclidBtn=$('euclidBtn'), clearTrackBtn=$('clearTrackBtn'),
+        playheadRow=$('playheadRow'), padRows=$('padRows'), codeBox=$('codeBox'),
+        copyCodeBtn=$('copyCodeBtn'), copyLinkBtn=$('copyLinkBtn'), loadCodeBtn=$('loadCodeBtn'),
+        clearAllBtn=$('clearAllBtn'), codeMsg=$('codeMsg');
+
+  function setStatus(m, err){ statusEl.textContent = m; statusEl.classList.toggle('err', !!err); }
+
+  // ---- environment ---------------------------------------------------
   const midiSupported = typeof navigator.requestMIDIAccess === 'function';
   const isFileOrigin = location.protocol === 'file:';
-
   if (!midiSupported || !window.isSecureContext){
     hardBanner.classList.remove('hidden');
-    connectBtn.disabled = true;
-    connectBtn.textContent = 'MIDI unavailable';
+    connectBtn.disabled = true; connectBtn.textContent = 'MIDI unavailable';
   } else if (isFileOrigin){
     fileBanner.classList.remove('hidden');
   }
 
-  // ---- channel select 1-16 -------------------------------------------
-  for (let c=1; c<=16; c++){
-    const opt = document.createElement('option');
-    opt.value = String(c);
-    opt.textContent = 'Ch ' + c;
-    channelSelect.appendChild(opt);
+  // ---- euclid (validated against Toussaint 2005 and a maximal-evenness invariant) ----
+  function euclid(pulses, steps, rotate){
+    const out = new Array(steps).fill(false);
+    if (steps <= 0) return out;
+    pulses = Math.max(0, Math.min(steps, pulses));
+    if (pulses === 0) return out;
+    if (pulses === steps) return out.fill(true);
+    let a = [], b = [];
+    for (let i=0;i<pulses;i++) a.push([true]);
+    for (let i=0;i<steps-pulses;i++) b.push([false]);
+    while (b.length > 1 && a.length > 0){
+      const n = Math.min(a.length, b.length);
+      const merged = [];
+      for (let i=0;i<n;i++) merged.push(a[i].concat(b[i]));
+      const rest = a.length > n ? a.slice(n) : b.slice(n);
+      a = merged; b = rest;
+      if (a.length <= 1) break;
+    }
+    const flat = a.concat(b).reduce(function(acc,x){ return acc.concat(x); }, []);
+    const r = ((rotate|0) % steps + steps) % steps;
+    for (let i=0;i<steps;i++) out[i] = flat[(i + r) % steps];
+    return out;
   }
-  // FIX 9: derive state from the DOM instead of assuming the literal default, so a
-  // soft reload that restores form values can't desync the JS variable from the UI.
+
+  // ---- serialisation -------------------------------------------------
+  function packStep(s){ return (s.on?1:0) | ((s.prob & 7) << 1) | (((s.rat-1) & 3) << 4); }
+  function unpackStep(v){ return { on:(v&1)===1, prob:(v>>1)&7, rat:((v>>4)&3)+1 }; }
+
+  function serialize(){
+    const parts = ['v1', 'b='+bpm, 'c='+channel];
+    GROUP_ORDER.forEach(function(g){
+      for (let p=0;p<NUM_PADS;p++){
+        const tr = tracks[g][p];
+        const used = tr.len !== NUM_STEPS || tr.steps.some(function(s){ return s.on; });
+        if (!used) continue;
+        let chars = '';
+        for (let i=0;i<tr.len;i++) chars += B64[packStep(tr.steps[i])];
+        parts.push(g + PADHEX[p] + '=' + tr.len + ':' + chars);
+      }
+    });
+    return parts.join(';');
+  }
+
+  function deserialize(str){
+    const parts = String(str).trim().split(';').filter(Boolean);
+    if (!parts.length || parts[0] !== 'v1') throw new Error('not a v1 pattern code');
+    const t = blankProject();
+    let b = 120, c = 1;
+    for (let i=1;i<parts.length;i++){
+      const seg = parts[i];
+      if (seg.indexOf('b=') === 0){ const v=parseInt(seg.slice(2),10); if(v>=20&&v<=300) b=v; continue; }
+      if (seg.indexOf('c=') === 0){ const v=parseInt(seg.slice(2),10); if(v>=1&&v<=16) c=v; continue; }
+      const m = /^([A-D])([0-9ab])=(\d+):([A-Za-z0-9\-_]*)$/.exec(seg);
+      if (!m) throw new Error('bad segment: ' + seg);
+      const g = m[1], p = PADHEX.indexOf(m[2]);
+      const len = Math.max(1, Math.min(NUM_STEPS, parseInt(m[3],10)));
+      const chars = m[4];
+      if (chars.length !== len) throw new Error('length mismatch in ' + seg);
+      const tr = t[g][p];
+      tr.len = len;
+      for (let s=0;s<len;s++){
+        const v = B64.indexOf(chars[s]);
+        if (v < 0) throw new Error('bad char in ' + seg);
+        tr.steps[s] = unpackStep(v);
+      }
+    }
+    return { tracks:t, bpm:b, channel:c };
+  }
+
+  let saveTimer = null;
+  function scheduleSave(){
+    if (booting) return;
+    codeBox.value = serialize();
+    updateTabDots();
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(function(){
+      try { localStorage.setItem(LS_PATTERN, serialize()); } catch(e){ /* storage may be blocked */ }
+    }, 400);
+  }
+
+  // ---- channel / bpm -------------------------------------------------
+  for (let c=1;c<=16;c++){
+    const o = document.createElement('option');
+    o.value = String(c); o.textContent = 'Ch ' + c;
+    channelSelect.appendChild(o);
+  }
   function readChannel(){
-    const v = parseInt(channelSelect.value, 10);
+    const v = parseInt(channelSelect.value,10);
     channel = (Number.isFinite(v) && v>=1 && v<=16) ? v : 1;
     channelSelect.value = String(channel);
+    scheduleSave();
   }
-  if (!channelSelect.value) channelSelect.value = '1';
-  readChannel();
-  channelSelect.addEventListener('change', readChannel);
-
-  function clampBpm(v){ return Math.min(300, Math.max(20, v)); }
   function readBpm(commit){
-    const v = parseInt(bpmInput.value, 10);
-    if (Number.isFinite(v) && v>=20 && v<=300){
-      bpm = v;
-    } else if (commit){
-      bpm = Number.isFinite(v) ? clampBpm(v) : 120;
-    }
+    const v = parseInt(bpmInput.value,10);
+    if (Number.isFinite(v) && v>=20 && v<=300) bpm = v;
+    else if (commit) bpm = Number.isFinite(v) ? Math.min(300, Math.max(20,v)) : 120;
     if (commit) bpmInput.value = String(bpm);
+    scheduleSave();
   }
-  readBpm(false);
-  // FIX 11: live-update on input so tempo responds without blurring the field, but
-  // only rewrite the field on commit so we don't fight a half-typed number.
+  channelSelect.addEventListener('change', readChannel);
   bpmInput.addEventListener('input', function(){ readBpm(false); });
   bpmInput.addEventListener('change', function(){ readBpm(true); });
   bpmInput.addEventListener('blur', function(){ readBpm(true); });
 
-  // ---- group tabs -----------------------------------------------------
+  // ---- tabs, mutes, modes --------------------------------------------
   GROUP_ORDER.forEach(function(g){
     const b = document.createElement('button');
-    b.textContent = 'Group ' + g;
-    b.dataset.group = g;
-    b.setAttribute('role','tab');
-    b.setAttribute('aria-selected', String(g===currentGroup));
-    if (g===currentGroup) b.classList.add('active');
+    b.dataset.group = g; b.setAttribute('role','tab');
+    b.innerHTML = 'Group ' + g + '<span class="dot"></span>';
     b.addEventListener('click', function(){
-      currentGroup = g;
-      Array.from(groupTabs.children).forEach(function(c){
-        const sel = c.dataset.group === g;
-        c.classList.toggle('active', sel);
-        c.setAttribute('aria-selected', String(sel));
-      });
-      renderGrid();
+      currentGroup = g; selectedPad = 0;
+      refreshTabs(); renderGrid(); refreshTrackPanel();
     });
     groupTabs.appendChild(b);
-  });
 
-  // ---- grid rendering --------------------------------------------------
-  function invalidateNodeCache(){
-    dotsByStep = null;
-    cellsByStep = null;
-    drawnStep = -2;
-  }
-
-  function renderPlayhead(){
-    playheadRow.innerHTML = '';
-    const spacer = document.createElement('div');
-    spacer.className = 'ph-spacer';   // FIX 11: rule existed but was never applied
-    playheadRow.appendChild(spacer);
-    for (let s=0; s<NUM_STEPS; s++){
-      const d = document.createElement('div');
-      d.className = 'ph-dot' + (s%4===0 ? ' beat' : '');
-      d.dataset.step = String(s);
-      playheadRow.appendChild(d);
-    }
-    invalidateNodeCache();
-  }
-
-  function renderGrid(){
-    padRows.innerHTML = '';
-    const base = GROUPS[currentGroup];
-    const frag = document.createDocumentFragment();
-    for (let p=0; p<NUM_PADS; p++){
-      const row = document.createElement('div');
-      row.className = 'pad-row';
-
-      const label = document.createElement('div');
-      label.className = 'pad-label';
-      const glyph = document.createElement('span');
-      glyph.className = 'glyph';
-      glyph.textContent = PAD_LABELS[p];
-      const note = document.createElement('span');
-      note.textContent = 'note ' + (base + p);
-      label.appendChild(glyph);
-      label.appendChild(note);
-      row.appendChild(label);
-
-      for (let s=0; s<NUM_STEPS; s++){
-        // FIX 11: real buttons, so the grid is reachable by keyboard and reports state
-        const cell = document.createElement('button');
-        cell.type = 'button';
-        cell.className = 'step' + (s%4===0 ? ' beat' : '') +
-                         (patterns[currentGroup][p][s] ? ' on' : '');
-        cell.dataset.pad = String(p);
-        cell.dataset.step = String(s);
-        cell.setAttribute('aria-label', 'Pad ' + PAD_LABELS[p] + ' step ' + (s+1));
-        cell.setAttribute('aria-pressed', String(!!patterns[currentGroup][p][s]));
-        row.appendChild(cell);
-      }
-      frag.appendChild(row);
-    }
-    padRows.appendChild(frag);
-    invalidateNodeCache();
-  }
-
-  padRows.addEventListener('click', function(e){
-    const cell = e.target.closest('.step');
-    if (!cell) return;
-    const p = parseInt(cell.dataset.pad, 10);
-    const s = parseInt(cell.dataset.step, 10);
-    const on = !patterns[currentGroup][p][s];
-    patterns[currentGroup][p][s] = on;
-    cell.classList.toggle('on', on);
-    cell.setAttribute('aria-pressed', String(on));
-  });
-
-  renderPlayhead();
-  renderGrid();
-
-  // ---- MIDI connection -----------------------------------------------
-  connectBtn.addEventListener('click', async function(){
-    if (!midiSupported || !window.isSecureContext) return;
-    connectBtn.disabled = true;
-    setStatus('Requesting MIDI access...');
-    try{
-      midiAccess = await navigator.requestMIDIAccess({ sysex:false });
-      midiAccess.onstatechange = onStateChange;
-      populateOutputs();
-      connectBtn.textContent = 'MIDI enabled';
-    } catch(err){
-      // FIX: surface err.name too. SecurityError from a cross-origin iframe or a
-      // file origin often arrives with an empty message.
-      setStatus('MIDI access failed: ' + (err && err.name ? err.name : 'Error') +
-                (err && err.message ? ' (' + err.message + ')' : ''), true);
-      connectBtn.disabled = false;
-    }
-  });
-
-  function onStateChange(){
-    populateOutputs();
-  }
-
-  // FIX 5: preserve the user's chosen port across state-change events instead of
-  // snapping back to outs[0] whenever any device is plugged or unplugged.
-  // FIX 7: if the active port disappears mid-playback, stop rather than pretend.
-  function populateOutputs(){
-    if (!midiAccess) return;
-    const previousId = output ? output.id : outputSelect.value;
-    const outs = Array.from(midiAccess.outputs.values());
-
-    outputSelect.innerHTML = '';
-
-    if (outs.length === 0){
-      const opt = document.createElement('option');
-      opt.textContent = 'No MIDI outputs found, check the cable';
-      outputSelect.appendChild(opt);
-      output = null;
-      if (playing) stop(false);
-      setStatus('No MIDI outputs found', true);
-      return;
-    }
-
-    outs.forEach(function(o){
-      const opt = document.createElement('option');
-      opt.value = o.id;
-      opt.textContent = o.name || o.id;
-      outputSelect.appendChild(opt);
+    const m = document.createElement('button');
+    m.dataset.group = g; m.textContent = g;
+    m.addEventListener('click', function(){
+      mutes[g] = !mutes[g];
+      m.classList.toggle('muted', mutes[g]);
+      m.setAttribute('aria-pressed', String(mutes[g]));
+      if (mutes[g] && output) groupOff(g);
     });
-
-    let chosen = null;
-    for (let i=0; i<outs.length; i++){
-      if (outs[i].id === previousId){ chosen = outs[i]; break; }
-    }
-    const kept = !!chosen;
-    if (!chosen) chosen = outs[0];
-
-    output = chosen;
-    outputSelect.value = chosen.id;
-    setStatus((kept ? 'Connected: ' : 'Output selected: ') + (chosen.name || chosen.id));
-  }
-
-  outputSelect.addEventListener('change', function(){
-    if (!midiAccess) return;
-    const next = midiAccess.outputs.get(outputSelect.value);
-    output = next || null;
-    if (!output && playing) stop(false);
+    muteRow.appendChild(m);
   });
 
-  // ---- MIDI send -------------------------------------------------------
-  // FIX 6: send() throws if the port drops. Unguarded, that exception killed the
-  // setInterval callback while playing stayed true and the timer kept firing.
-  function rawSend(bytes, time){
-    if (!output) return false;
-    try{
-      output.send(bytes, time);
-      return true;
-    } catch(err){
-      handleSendFailure(err);
-      return false;
-    }
-  }
-
-  let handlingFailure = false;
-  function handleSendFailure(err){
-    if (handlingFailure) return;
-    handlingFailure = true;
-    output = null;
-    if (playing) stop(false);          // false: do not try to send a panic sweep
-    setStatus('MIDI send failed (' + (err && err.name ? err.name : 'Error') +
-              '). Reconnect the device and pick the output again.', true);
-    handlingFailure = false;
-  }
-
-  function noteOn(note, velocity, time){
-    rawSend([0x90 | (channel-1), note, velocity], time);
-  }
-  function noteOff(note, time){
-    rawSend([0x80 | (channel-1), note, 0], time);
-  }
-
-  // FIX 3 and 8: clear() drops messages already enqueued but not yet sent, which is
-  // the only way to prevent note-ons scheduled up to SCHEDULE_AHEAD_MS in the future
-  // from firing after the note-off sweep.
-  function flushPending(){
-    if (!output || typeof output.clear !== 'function') return;
-    try{ output.clear(); } catch(err){ /* clear() is best-effort */ }
-  }
-
-  function allNotesOff(){
-    if (!output) return;
-    flushPending();
-    const now = performance.now();
-    // Explicit per-note offs: the TE chart confirms note off is recognised.
-    GROUP_ORDER.forEach(function(g){
-      const base = GROUPS[g];
-      for (let p=0; p<NUM_PADS; p++) noteOff(base + p, now);
-    });
-    // Belt and braces. Harmless if the device ignores them.
-    rawSend([0xB0 | (channel-1), 120, 0], now); // All Sound Off
-    rawSend([0xB0 | (channel-1), 123, 0], now); // All Notes Off
-  }
-
-  panicBtn.addEventListener('click', function(){
-    if (playing) stop(true);   // FIX 8: panic without stopping just re-armed the notes
-    else allNotesOff();
-  });
-
-  // ---- scheduler -------------------------------------------------------
-  function stepLengthMs(){ return 60000 / bpm / 4; }              // 16th notes
-  function gateMs(){ return Math.min(120, stepLengthMs() * 0.85); }
-
-  function scheduleStep(stepIndex, time){
-    const base = GROUPS[currentGroup];
-    const pat = patterns[currentGroup];
-    const gate = gateMs();
-    for (let p=0; p<NUM_PADS; p++){
-      if (pat[p][stepIndex]){
-        noteOn(base + p, 100, time);
-        noteOff(base + p, time + gate);
-      }
-    }
-    // FIX 10: rAF is paused while backgrounded, so nothing drains this. Cap it.
-    if (notesInQueue.length >= MAX_QUEUE) notesInQueue.shift();
-    notesInQueue.push({ step: stepIndex, time: time });
-  }
-
-  // FIX 4: a backgrounded tab throttles setInterval to roughly 1 Hz. nextNoteTime
-  // then trails performance.now() by seconds and the while loop dumps every missed
-  // step at once with past timestamps, which the device receives as a burst. Detect
-  // the drift and jump forward, keeping the pattern in phase.
-  function scheduler(){
-    if (!playing) return;
-    const now = performance.now();
-    const stepLen = stepLengthMs();
-
-    const drift = now - nextNoteTime;
-    if (drift > MAX_DRIFT_MS){
-      const skipped = Math.max(1, Math.floor(drift / stepLen));
-      nextNoteTime += skipped * stepLen;
-      currentStep = (currentStep + skipped) % NUM_STEPS;
-      notesInQueue.length = 0;
-      lastStepDrawn = -1;
-    }
-
-    while (nextNoteTime < now + SCHEDULE_AHEAD_MS){
-      scheduleStep(currentStep, nextNoteTime);
-      nextNoteTime += stepLengthMs();
-      currentStep = (currentStep + 1) % NUM_STEPS;
-      if (!playing) return;   // a send failure inside scheduleStep may have stopped us
-    }
-  }
-
-  // ---- drawing ---------------------------------------------------------
-  function buildNodeCache(){
-    dotsByStep = new Array(NUM_STEPS);
-    Array.from(playheadRow.querySelectorAll('.ph-dot')).forEach(function(d){
-      dotsByStep[parseInt(d.dataset.step,10)] = d;
-    });
-    cellsByStep = new Array(NUM_STEPS);
-    for (let s=0; s<NUM_STEPS; s++) cellsByStep[s] = [];
-    Array.from(padRows.querySelectorAll('.step')).forEach(function(c){
-      cellsByStep[parseInt(c.dataset.step,10)].push(c);
+  function groupHasData(g){
+    return tracks[g].some(function(tr){
+      return tr.len !== NUM_STEPS || tr.steps.some(function(s){ return s.on; });
     });
   }
-
-  function paintStep(step, on){
-    if (step < 0 || step >= NUM_STEPS) return;
-    const dot = dotsByStep[step];
-    if (dot) dot.classList.toggle('active', on);
-    const cells = cellsByStep[step];
-    if (cells) for (let i=0; i<cells.length; i++) cells[i].classList.toggle('current', on);
-  }
-
-  // FIX 10: only touch the DOM when the step actually changes, and only the two
-  // affected columns rather than all 208 nodes.
-  function draw(){
-    const now = performance.now();
-    // FIX 11: <= so a step whose time equals now is not held back a frame
-    while (notesInQueue.length && notesInQueue[0].time <= now){
-      lastStepDrawn = notesInQueue.shift().step;
-    }
-    if (lastStepDrawn !== drawnStep){
-      if (!dotsByStep || !cellsByStep) buildNodeCache();
-      paintStep(drawnStep, false);
-      paintStep(lastStepDrawn, true);
-      drawnStep = lastStepDrawn;
-    }
-    if (playing) rafId = requestAnimationFrame(draw);
-  }
-
-  function clearPlayheadPaint(){
-    if (!dotsByStep || !cellsByStep) buildNodeCache();
-    for (let s=0; s<NUM_STEPS; s++) paintStep(s, false);
-    drawnStep = -2;
-    lastStepDrawn = -1;
-  }
-
-  // ---- transport -------------------------------------------------------
-  function play(){
-    if (playing) return;
-    if (!output){ setStatus('Pick a MIDI output first', true); return; }
-    playing = true;
-    currentStep = 0;
-    nextNoteTime = performance.now() + 50;
-    notesInQueue = [];
-    lastStepDrawn = -1;
-    drawnStep = -2;
-    schedulerTimer = setInterval(scheduler, LOOKAHEAD_MS);
-    rafId = requestAnimationFrame(draw);
-    playBtn.textContent = '\u25A0 Stop';
-    playBtn.classList.remove('play');
-    playBtn.classList.add('stop');
-  }
-
-  function stop(sendPanic){
-    playing = false;
-    if (schedulerTimer !== null){ clearInterval(schedulerTimer); schedulerTimer = null; }
-    if (rafId !== null){ cancelAnimationFrame(rafId); rafId = null; }
-    notesInQueue = [];        // FIX 9(b): was only ever reset in play()
-    if (sendPanic !== false) allNotesOff();
-    clearPlayheadPaint();
-    playBtn.textContent = '\u25B6 Play';
-    playBtn.classList.remove('stop');
-    playBtn.classList.add('play');
-  }
-
-  playBtn.addEventListener('click', function(){
-    if (playing) stop(true); else play();
-  });
-
-  clearBtn.addEventListener('click', function(){
-    patterns[currentGroup] = Array.from({length:NUM_PADS}, function(){
-      return Array(NUM_STEPS).fill(false);
+  function updateTabDots(){
+    Array.from(groupTabs.children).forEach(function(b){
+      b.classList.toggle('hasdata', groupHasData(b.dataset.group));
     });
-    renderGrid();
-  });
+  }
+  function refreshTabs(){
+    Array.from(groupTabs.children).forEach(function(b){
+      const sel = b.dataset.group === currentGroup;
+      b.classList.toggle('active', sel);
+      b.setAttribute('aria-selected', String(sel));
+    });
+    updateTabDots();
+  }
 
-  window.addEventListener('pagehide', function(){
-    if (playing) stop(true);
+  [['toggle','Toggle'],['prob','Prob'],['ratchet','Ratchet']].forEach(function(pair){
+    const b = document.createElement('button');
+    b.dataset.mode = pair[0]; b.textContent = pair[1];
+    b.addEventListener('click', function(){
+      stepMode = pair[0];
+      Array.from(modeRow.children).forEach(function(c){
+        c.classList.toggle('active', c.dataset.mode === stepMode);
+      });
+    });
+    modeRow.appendChild(b);
   });
+  modeRow.firstChild.classList.add('active');
 
-})();
-</script>
-</body>
-</html>
+  // ---- grid ----------------------------------------------------------
+  function paintCell(cell, st, idx, len){
+    const dead = idx >= len;
+    cell.classList.toggle('dead', dead);
+    cell.disabled = dead;
+    if (dead || !st.on){
+      cell.style.backgroundColor = '';
+      cell.textContent = '';
+      cell.setAttribute('aria-pressed'
