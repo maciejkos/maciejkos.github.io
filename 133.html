@@ -40,13 +40,17 @@
     border-radius:6px; padding:9px 12px; font-size:13px; font-weight:600;
     touch-action:manipulation;
   }
-  button:active{background:#050506;}
   button:disabled{opacity:.4; filter:saturate(.3);}
   button.primary{background:var(--accent); border-color:var(--accent); color:#1a0d06;}
   button.play{background:var(--on); border-color:var(--on); color:#08221a;}
   button.stop{background:var(--red); border-color:var(--red); color:#2a0808;}
   button.ghost{background:transparent;}
   button.sm{padding:7px 9px; font-size:12px;}
+  /* declared last, and uses filter rather than background, so every variant
+     including .primary/.play/.stop gets visible press feedback */
+  button:active{filter:brightness(.65);}
+  #diag{font-size:10px; color:var(--dim); line-height:1.5; word-break:break-word;}
+  #diag b{color:var(--warn);}
   #status{font-size:11px; color:var(--dim); flex:1; min-width:120px;}
   #status.err{color:var(--warn);}
   .meta{font-size:10px; color:var(--dim);}
@@ -109,9 +113,13 @@
 <div class="sub">Web MIDI to USB to K.O. II</div>
 
 <div id="hardBanner" class="banner hidden">
-  <b>This page can't request MIDI access here.</b><br>
-  Web MIDI needs a secure origin (<code>https://</code> or <code>http://localhost</code>) and a
-  browser that implements it. Chrome or Edge on desktop or Android work. Firefox and Safari do not.
+  <b>Web MIDI is not available on this origin.</b><br>
+  Chrome removed Web MIDI from insecure origins, so <code>navigator.requestMIDIAccess</code>
+  does not exist here at all. It needs <code>https://</code> or <code>http://localhost</code>.
+  A LAN address like <code>http://192.168.x.x:8000</code> is <b>not</b> a secure origin, even
+  though it is your own machine. Serve it on the phone itself
+  (Termux: <code>python -m http.server</code>, then <code>http://localhost:8000/</code>),
+  or put it behind HTTPS.
 </div>
 
 <div id="fileBanner" class="banner hidden">
@@ -138,6 +146,7 @@
              inputmode="numeric" style="width:66px"></div>
     <button id="panicBtn" class="ghost sm" style="margin-left:auto">All notes off</button>
   </div>
+  <div class="row"><span id="diag"></span></div>
 </div>
 
 <div class="panel">
@@ -274,19 +283,46 @@
         rotInput=$('rotInput'), euclidBtn=$('euclidBtn'), clearTrackBtn=$('clearTrackBtn'),
         playheadRow=$('playheadRow'), padRows=$('padRows'), codeBox=$('codeBox'),
         copyCodeBtn=$('copyCodeBtn'), copyLinkBtn=$('copyLinkBtn'), loadCodeBtn=$('loadCodeBtn'),
-        clearAllBtn=$('clearAllBtn'), codeMsg=$('codeMsg');
+        clearAllBtn=$('clearAllBtn'), codeMsg=$('codeMsg'), diagEl=$('diag');
 
   function setStatus(m, err){ statusEl.textContent = m; statusEl.classList.toggle('err', !!err); }
 
   // ---- environment ---------------------------------------------------
   const midiSupported = typeof navigator.requestMIDIAccess === 'function';
   const isFileOrigin = location.protocol === 'file:';
-  if (!midiSupported || !window.isSecureContext){
-    hardBanner.classList.remove('hidden');
-    connectBtn.disabled = true; connectBtn.textContent = 'MIDI unavailable';
-  } else if (isFileOrigin){
-    fileBanner.classList.remove('hidden');
+  let inFrame = false;
+  try { inFrame = window.top !== window.self; } catch(e){ inFrame = true; }
+
+  let permState = 'not checked';
+  function refreshDiag(){
+    const bad = function(t){ return '<b>' + t + '</b>'; };
+    const bits = [
+      location.protocol + '//' + (location.host || '(no host)'),
+      'secure context: ' + (window.isSecureContext ? 'yes' : bad('NO')),
+      'Web MIDI API: '   + (midiSupported ? 'present' : bad('MISSING')),
+      'permission: '     + (permState === 'denied' ? bad('denied') : permState)
+    ];
+    if (inFrame) bits.push(bad('inside an iframe'));
+    diagEl.innerHTML = bits.join(' &middot; ');
   }
+  async function queryPerm(){
+    if (!navigator.permissions || !navigator.permissions.query){
+      permState = 'Permissions API unavailable'; refreshDiag(); return;
+    }
+    try{
+      const st = await navigator.permissions.query({ name:'midi' });
+      permState = st.state;
+      st.onchange = function(){ permState = st.state; refreshDiag(); };
+    } catch(err){
+      permState = 'unqueryable (' + (err && err.name ? err.name : 'error') + ')';
+    }
+    refreshDiag();
+  }
+
+  if (!midiSupported || !window.isSecureContext) hardBanner.classList.remove('hidden');
+  else if (isFileOrigin) fileBanner.classList.remove('hidden');
+  refreshDiag();
+  queryPerm();
 
   // ---- euclid (validated against Toussaint 2005 and a maximal-evenness invariant) ----
   function euclid(pulses, steps, rotate){
@@ -405,53 +441,4 @@
 
     const m = document.createElement('button');
     m.dataset.group = g; m.textContent = g;
-    m.addEventListener('click', function(){
-      mutes[g] = !mutes[g];
-      m.classList.toggle('muted', mutes[g]);
-      m.setAttribute('aria-pressed', String(mutes[g]));
-      if (mutes[g] && output) groupOff(g);
-    });
-    muteRow.appendChild(m);
-  });
-
-  function groupHasData(g){
-    return tracks[g].some(function(tr){
-      return tr.len !== NUM_STEPS || tr.steps.some(function(s){ return s.on; });
-    });
-  }
-  function updateTabDots(){
-    Array.from(groupTabs.children).forEach(function(b){
-      b.classList.toggle('hasdata', groupHasData(b.dataset.group));
-    });
-  }
-  function refreshTabs(){
-    Array.from(groupTabs.children).forEach(function(b){
-      const sel = b.dataset.group === currentGroup;
-      b.classList.toggle('active', sel);
-      b.setAttribute('aria-selected', String(sel));
-    });
-    updateTabDots();
-  }
-
-  [['toggle','Toggle'],['prob','Prob'],['ratchet','Ratchet']].forEach(function(pair){
-    const b = document.createElement('button');
-    b.dataset.mode = pair[0]; b.textContent = pair[1];
-    b.addEventListener('click', function(){
-      stepMode = pair[0];
-      Array.from(modeRow.children).forEach(function(c){
-        c.classList.toggle('active', c.dataset.mode === stepMode);
-      });
-    });
-    modeRow.appendChild(b);
-  });
-  modeRow.firstChild.classList.add('active');
-
-  // ---- grid ----------------------------------------------------------
-  function paintCell(cell, st, idx, len){
-    const dead = idx >= len;
-    cell.classList.toggle('dead', dead);
-    cell.disabled = dead;
-    if (dead || !st.on){
-      cell.style.backgroundColor = '';
-      cell.textContent = '';
-      cell.setAttribute('aria-pressed'
+    m.addEventLis
