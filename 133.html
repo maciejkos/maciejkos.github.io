@@ -441,4 +441,555 @@
 
     const m = document.createElement('button');
     m.dataset.group = g; m.textContent = g;
-    m.addEventLis
+    m.addEventListener('click', function(){
+      mutes[g] = !mutes[g];
+      m.classList.toggle('muted', mutes[g]);
+      m.setAttribute('aria-pressed', String(mutes[g]));
+      if (mutes[g] && output) groupOff(g);
+    });
+    muteRow.appendChild(m);
+  });
+
+  function groupHasData(g){
+    return tracks[g].some(function(tr){
+      return tr.len !== NUM_STEPS || tr.steps.some(function(s){ return s.on; });
+    });
+  }
+  function updateTabDots(){
+    Array.from(groupTabs.children).forEach(function(b){
+      b.classList.toggle('hasdata', groupHasData(b.dataset.group));
+    });
+  }
+  function refreshTabs(){
+    Array.from(groupTabs.children).forEach(function(b){
+      const sel = b.dataset.group === currentGroup;
+      b.classList.toggle('active', sel);
+      b.setAttribute('aria-selected', String(sel));
+    });
+    updateTabDots();
+  }
+
+  [['toggle','Toggle'],['prob','Prob'],['ratchet','Ratchet']].forEach(function(pair){
+    const b = document.createElement('button');
+    b.dataset.mode = pair[0]; b.textContent = pair[1];
+    b.addEventListener('click', function(){
+      stepMode = pair[0];
+      Array.from(modeRow.children).forEach(function(c){
+        c.classList.toggle('active', c.dataset.mode === stepMode);
+      });
+    });
+    modeRow.appendChild(b);
+  });
+  modeRow.firstChild.classList.add('active');
+
+  // ---- grid ----------------------------------------------------------
+  function paintCell(cell, st, idx, len){
+    const dead = idx >= len;
+    cell.classList.toggle('dead', dead);
+    cell.disabled = dead;
+    if (dead || !st.on){
+      cell.style.backgroundColor = '';
+      cell.textContent = '';
+      cell.setAttribute('aria-pressed','false');
+      return;
+    }
+    const pct = PROB_VALUES[st.prob];
+    const alpha = 0.35 + 0.65 * (pct/100);
+    cell.style.backgroundColor = 'rgba(255,106,61,' + alpha.toFixed(3) + ')';
+    cell.style.borderColor = 'rgba(255,106,61,' + alpha.toFixed(3) + ')';
+    cell.textContent = st.rat > 1 ? String(st.rat) : '';
+    cell.setAttribute('aria-pressed','true');
+  }
+
+  function renderPlayhead(){
+    playheadRow.innerHTML = '';
+    const sp = document.createElement('div'); sp.className = 'ph-spacer';
+    playheadRow.appendChild(sp);
+    dotRefs = new Array(NUM_STEPS);
+    for (let s=0;s<NUM_STEPS;s++){
+      const d = document.createElement('div');
+      d.className = 'ph-dot' + (s%4===0 ? ' beat' : '');
+      playheadRow.appendChild(d);
+      dotRefs[s] = d;
+    }
+    drawnMasterStep = -2;
+  }
+
+  function renderGrid(){
+    padRows.innerHTML = '';
+    const base = GROUPS[currentGroup];
+    const frag = document.createDocumentFragment();
+    cellRefs = new Array(NUM_PADS);
+    rowRefs = new Array(NUM_PADS);
+    for (let p=0;p<NUM_PADS;p++){
+      const tr = tracks[currentGroup][p];
+      const row = document.createElement('div');
+      row.className = 'pad-row' + (p===selectedPad ? ' sel' : '');
+
+      const label = document.createElement('button');
+      label.className = 'pad-label'; label.type = 'button';
+      label.dataset.pad = String(p);
+      label.innerHTML = '<span class="glyph">' + PAD_LABELS[p] + '</span>' +
+                        '<span>note ' + (base+p) + '</span>' +
+                        '<span class="len">len ' + tr.len + '</span>';
+      row.appendChild(label);
+
+      cellRefs[p] = new Array(NUM_STEPS);
+      for (let s=0;s<NUM_STEPS;s++){
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'step' + (s%4===0 ? ' beat' : '');
+        cell.dataset.pad = String(p); cell.dataset.step = String(s);
+        cell.setAttribute('aria-label', 'Pad ' + PAD_LABELS[p] + ' step ' + (s+1));
+        paintCell(cell, tr.steps[s], s, tr.len);
+        row.appendChild(cell);
+        cellRefs[p][s] = cell;
+      }
+      frag.appendChild(row);
+      rowRefs[p] = row;
+    }
+    padRows.appendChild(frag);
+    drawnRowStep = new Array(NUM_PADS).fill(-2);
+  }
+
+  padRows.addEventListener('click', function(e){
+    const label = e.target.closest('.pad-label');
+    if (label){
+      selectedPad = parseInt(label.dataset.pad,10);
+      rowRefs.forEach(function(r,i){ r.classList.toggle('sel', i===selectedPad); });
+      refreshTrackPanel();
+      return;
+    }
+    const cell = e.target.closest('.step');
+    if (!cell || cell.disabled) return;
+    const p = parseInt(cell.dataset.pad,10), s = parseInt(cell.dataset.step,10);
+    const tr = tracks[currentGroup][p], st = tr.steps[s];
+    if (stepMode === 'toggle'){
+      st.on = !st.on;
+    } else if (stepMode === 'prob'){
+      if (!st.on){ st.on = true; st.prob = 0; }
+      else st.prob = (st.prob + 1) % PROB_VALUES.length;
+    } else {
+      if (!st.on){ st.on = true; st.rat = 1; }
+      else st.rat = st.rat === 4 ? 1 : st.rat + 1;
+    }
+    paintCell(cell, st, s, tr.len);
+    if (p !== selectedPad){
+      selectedPad = p;
+      rowRefs.forEach(function(r,i){ r.classList.toggle('sel', i===selectedPad); });
+      refreshTrackPanel();
+    }
+    scheduleSave();
+  });
+
+  // ---- track panel ---------------------------------------------------
+  function refreshTrackPanel(){
+    const tr = tracks[currentGroup][selectedPad];
+    trackTitle.textContent = 'Group ' + currentGroup + '  pad ' + PAD_LABELS[selectedPad] +
+                             '  note ' + (GROUPS[currentGroup] + selectedPad);
+    lenInput.value = String(tr.len);
+    pulseInput.max = String(tr.len);
+    rotInput.min = String(-tr.len); rotInput.max = String(tr.len);
+  }
+
+  lenInput.addEventListener('change', function(){
+    const v = parseInt(lenInput.value,10);
+    const len = (Number.isFinite(v)) ? Math.min(NUM_STEPS, Math.max(1,v)) : NUM_STEPS;
+    tracks[currentGroup][selectedPad].len = len;
+    lenInput.value = String(len);
+    renderGrid(); refreshTrackPanel(); scheduleSave();
+  });
+
+  euclidBtn.addEventListener('click', function(){
+    const tr = tracks[currentGroup][selectedPad];
+    const k = Math.max(0, Math.min(tr.len, parseInt(pulseInput.value,10) || 0));
+    const rot = parseInt(rotInput.value,10) || 0;
+    const pat = euclid(k, tr.len, rot);
+    for (let i=0;i<tr.len;i++) tr.steps[i].on = pat[i];
+    renderGrid(); scheduleSave();
+  });
+
+  clearTrackBtn.addEventListener('click', function(){
+    const tr = tracks[currentGroup][selectedPad];
+    tr.steps = Array.from({length:NUM_STEPS},function(){ return {on:false,prob:0,rat:1}; });
+    renderGrid(); scheduleSave();
+  });
+
+  // ---- MIDI ----------------------------------------------------------
+  function withTimeout(promise, ms){
+    return new Promise(function(resolve, reject){
+      let settled = false;
+      const timer = setTimeout(function(){
+        if (settled) return;
+        settled = true;
+        const e = new Error('no response after ' + (ms/1000) + 's');
+        e.name = 'TimeoutError';
+        reject(e);
+      }, ms);
+      promise.then(
+        function(v){ if(!settled){ settled=true; clearTimeout(timer); resolve(v); } },
+        function(e){ if(!settled){ settled=true; clearTimeout(timer); reject(e); } });
+    });
+  }
+
+  function explainFailure(name){
+    if (name === 'SecurityError')
+      return 'MIDI permission was denied. Open the padlock or (i) icon in the address bar, ' +
+             'find MIDI, set it to Allow, then reload.';
+    if (name === 'NotAllowedError')
+      return 'Blocked by a permission policy. If this page is embedded in an iframe it needs ' +
+             'allow="midi" on that iframe.';
+    if (name === 'TimeoutError')
+      return 'The permission prompt never resolved. Look for a blocked-permission icon in the ' +
+             'address bar, or check Site settings for this origin.';
+    return 'MIDI access failed (' + name + ').';
+  }
+
+  connectBtn.addEventListener('click', async function(){
+    // Deliberately never disabled. A disabled button swallows the tap and looks broken.
+    if (!window.isSecureContext){
+      hardBanner.classList.remove('hidden');
+      setStatus('Not a secure origin. See the note above: https or localhost only.', true);
+      try { hardBanner.scrollIntoView({behavior:'smooth', block:'nearest'}); } catch(e){}
+      return;
+    }
+    if (!midiSupported){
+      hardBanner.classList.remove('hidden');
+      setStatus('navigator.requestMIDIAccess does not exist in this browser.', true);
+      try { hardBanner.scrollIntoView({behavior:'smooth', block:'nearest'}); } catch(e){}
+      return;
+    }
+    connectBtn.disabled = true;
+    setStatus('Requesting MIDI access, allow the prompt...');
+    try{
+      midiAccess = await withTimeout(navigator.requestMIDIAccess({ sysex:false }), 15000);
+      midiAccess.onstatechange = populateOutputs;
+      populateOutputs();
+      connectBtn.textContent = 'Refresh MIDI';
+    } catch(err){
+      const name = (err && err.name) ? err.name : 'Error';
+      setStatus(explainFailure(name), true);
+    }
+    connectBtn.disabled = false;
+    queryPerm();
+  });
+
+  function populateOutputs(){
+    if (!midiAccess) return;
+    const prevId = output ? output.id : null;
+    let savedName = null;
+    try { savedName = localStorage.getItem(LS_PORT); } catch(e){ /* blocked */ }
+    const outs = Array.from(midiAccess.outputs.values());
+    outputSelect.innerHTML = '';
+
+    if (outs.length === 0){
+      const o = document.createElement('option');
+      o.textContent = 'No MIDI outputs found, check the cable';
+      outputSelect.appendChild(o);
+      output = null;
+      if (playing) stop(false);
+      setStatus('No MIDI outputs found', true);
+      return;
+    }
+    outs.forEach(function(o){
+      const opt = document.createElement('option');
+      opt.value = o.id; opt.textContent = o.name || o.id;
+      outputSelect.appendChild(opt);
+    });
+
+    let chosen = null, how = 'Output selected: ';
+    for (let i=0;i<outs.length;i++) if (outs[i].id === prevId){ chosen = outs[i]; how = 'Connected: '; break; }
+    if (!chosen && savedName){
+      for (let i=0;i<outs.length;i++) if ((outs[i].name||'') === savedName){
+        chosen = outs[i]; how = 'Reconnected: '; break;
+      }
+    }
+    if (!chosen) chosen = outs[0];
+    output = chosen;
+    outputSelect.value = chosen.id;
+    try { localStorage.setItem(LS_PORT, chosen.name || ''); } catch(e){ /* blocked */ }
+    setStatus(how + (chosen.name || chosen.id));
+  }
+
+  outputSelect.addEventListener('change', function(){
+    if (!midiAccess) return;
+    output = midiAccess.outputs.get(outputSelect.value) || null;
+    if (output){ try { localStorage.setItem(LS_PORT, output.name || ''); } catch(e){} }
+    else if (playing) stop(false);
+  });
+
+  let handlingFailure = false;
+  function rawSend(bytes, time){
+    if (!output) return false;
+    try { output.send(bytes, time); return true; }
+    catch(err){
+      if (!handlingFailure){
+        handlingFailure = true;
+        output = null;
+        if (playing) stop(false);
+        setStatus('MIDI send failed (' + (err && err.name ? err.name : 'Error') +
+                  '). Reconnect and pick the output again.', true);
+        handlingFailure = false;
+      }
+      return false;
+    }
+  }
+  function noteOn(n,v,t){ rawSend([0x90 | (channel-1), n, v], t); }
+  function noteOff(n,t){ rawSend([0x80 | (channel-1), n, 0], t); }
+
+  function flushPending(){
+    if (!output || typeof output.clear !== 'function') return;
+    try { output.clear(); } catch(e){ /* best effort */ }
+  }
+  function groupOff(g){
+    const now = performance.now(), base = GROUPS[g];
+    for (let p=0;p<NUM_PADS;p++) noteOff(base+p, now);
+  }
+  function allNotesOff(){
+    if (!output) return;
+    flushPending();
+    const now = performance.now();
+    GROUP_ORDER.forEach(function(g){
+      const base = GROUPS[g];
+      for (let p=0;p<NUM_PADS;p++) noteOff(base+p, now);
+    });
+    rawSend([0xB0 | (channel-1), 120, 0], now);
+    rawSend([0xB0 | (channel-1), 123, 0], now);
+  }
+  panicBtn.addEventListener('click', function(){ if (playing) stop(true); else allNotesOff(); });
+
+  // ---- clock toggle --------------------------------------------------
+  function refreshClockBtn(){
+    clockBtn.textContent = 'Clock: ' + (clockOn ? 'on' : 'off');
+    clockBtn.classList.toggle('primary', clockOn);
+    clockBtn.disabled = playing;
+  }
+  clockBtn.addEventListener('click', function(){
+    if (playing) return;
+    clockOn = !clockOn;
+    refreshClockBtn();
+  });
+  refreshClockBtn();
+
+  // ---- wake lock -----------------------------------------------------
+  function updateWakeUI(txt){
+    wakeEl.textContent = txt !== undefined ? txt : (wakeLock ? 'screen kept on' : '');
+  }
+  async function acquireWake(){
+    if (!('wakeLock' in navigator)){ updateWakeUI('no wake lock'); return; }
+    try{
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', function(){ wakeLock = null; updateWakeUI(); });
+      updateWakeUI();
+    } catch(err){
+      wakeLock = null;
+      updateWakeUI('wake lock: ' + (err && err.name ? err.name : 'failed'));
+    }
+  }
+  function releaseWake(){
+    if (wakeLock){ wakeLock.release().catch(function(){}); wakeLock = null; }
+    updateWakeUI('');
+  }
+  document.addEventListener('visibilitychange', function(){
+    if (playing && document.visibilityState === 'visible' && !wakeLock) acquireWake();
+  });
+
+  // ---- scheduler -----------------------------------------------------
+  function stepLengthMs(){ return 60000 / bpm / 4; }
+
+  function scheduleTick(t, time, stepLen){
+    for (let gi=0; gi<GROUP_ORDER.length; gi++){
+      const g = GROUP_ORDER[gi];
+      if (mutes[g]) continue;
+      const base = GROUPS[g], list = tracks[g];
+      for (let p=0;p<NUM_PADS;p++){
+        const tr = list[p];
+        const st = tr.steps[t % tr.len];
+        if (!st.on) continue;
+        const pct = PROB_VALUES[st.prob];
+        if (pct < 100 && Math.random()*100 >= pct) continue;
+        const r = st.rat, sub = stepLen / r, gate = Math.min(120, sub * 0.85);
+        for (let i=0;i<r;i++){
+          const t0 = time + i*sub;
+          noteOn(base+p, VELOCITY, t0);
+          noteOff(base+p, t0 + gate);
+        }
+      }
+    }
+    if (clockOn){
+      if (clockStartPending){ rawSend([0xFA], time); clockStartPending = false; }
+      const cs = stepLen / 6;
+      for (let i=0;i<6;i++) rawSend([0xF8], time + i*cs);
+    }
+    if (notesInQueue.length >= MAX_QUEUE) notesInQueue.shift();
+    notesInQueue.push({ tick:t, time:time });
+  }
+
+  function scheduler(){
+    if (!playing) return;
+    const now = performance.now();
+    const stepLen = stepLengthMs();
+    const drift = now - nextNoteTime;
+    if (drift > MAX_DRIFT_MS){
+      const skipped = Math.max(1, Math.floor(drift / stepLen));
+      nextNoteTime += skipped * stepLen;
+      tick += skipped;
+      notesInQueue.length = 0;
+      lastTickDrawn = -1;
+    }
+    while (nextNoteTime < now + SCHEDULE_AHEAD_MS){
+      const sl = stepLengthMs();
+      scheduleTick(tick, nextNoteTime, sl);
+      nextNoteTime += sl;
+      tick++;
+      if (!playing) return;
+    }
+  }
+
+  // ---- draw ----------------------------------------------------------
+  function draw(){
+    const now = performance.now();
+    while (notesInQueue.length && notesInQueue[0].time <= now){
+      lastTickDrawn = notesInQueue.shift().tick;
+    }
+    if (lastTickDrawn >= 0){
+      const master = lastTickDrawn % NUM_STEPS;
+      if (master !== drawnMasterStep){
+        if (drawnMasterStep >= 0 && dotRefs[drawnMasterStep]) dotRefs[drawnMasterStep].classList.remove('active');
+        if (dotRefs[master]) dotRefs[master].classList.add('active');
+        drawnMasterStep = master;
+      }
+      for (let p=0;p<NUM_PADS;p++){
+        const cur = lastTickDrawn % tracks[currentGroup][p].len;
+        if (cur !== drawnRowStep[p]){
+          const old = drawnRowStep[p];
+          if (old >= 0 && cellRefs[p][old]) cellRefs[p][old].classList.remove('current');
+          if (cellRefs[p][cur]) cellRefs[p][cur].classList.add('current');
+          drawnRowStep[p] = cur;
+        }
+      }
+    }
+    if (playing) rafId = requestAnimationFrame(draw);
+  }
+
+  function clearPlayheadPaint(){
+    if (dotRefs) dotRefs.forEach(function(d){ d.classList.remove('active'); });
+    if (cellRefs) cellRefs.forEach(function(rowCells){
+      rowCells.forEach(function(c){ c.classList.remove('current'); });
+    });
+    drawnMasterStep = -2;
+    drawnRowStep = new Array(NUM_PADS).fill(-2);
+    lastTickDrawn = -1;
+  }
+
+  // ---- transport -----------------------------------------------------
+  function play(){
+    if (playing) return;
+    if (!output){ setStatus('Pick a MIDI output first', true); return; }
+    playing = true;
+    tick = 0;
+    nextNoteTime = performance.now() + 50;
+    notesInQueue = [];
+    lastTickDrawn = -1;
+    clockStartPending = clockOn;
+    drawnMasterStep = -2;
+    drawnRowStep = new Array(NUM_PADS).fill(-2);
+    schedulerTimer = setInterval(scheduler, LOOKAHEAD_MS);
+    rafId = requestAnimationFrame(draw);
+    playBtn.textContent = '\u25A0 Stop';
+    playBtn.classList.remove('play'); playBtn.classList.add('stop');
+    refreshClockBtn();
+    acquireWake();
+  }
+
+  function stop(sendPanic){
+    playing = false;
+    if (schedulerTimer !== null){ clearInterval(schedulerTimer); schedulerTimer = null; }
+    if (rafId !== null){ cancelAnimationFrame(rafId); rafId = null; }
+    notesInQueue = [];
+    clockStartPending = false;
+    if (sendPanic !== false){
+      flushPending();
+      if (clockOn) rawSend([0xFC], performance.now());
+      allNotesOff();
+    }
+    clearPlayheadPaint();
+    playBtn.textContent = '\u25B6 Play';
+    playBtn.classList.remove('stop'); playBtn.classList.add('play');
+    refreshClockBtn();
+    releaseWake();
+  }
+
+  playBtn.addEventListener('click', function(){ if (playing) stop(true); else play(); });
+  window.addEventListener('pagehide', function(){ if (playing) stop(true); });
+
+  // ---- pattern code UI -----------------------------------------------
+  function say(msg){ codeMsg.textContent = msg; setTimeout(function(){
+    if (codeMsg.textContent === msg) codeMsg.textContent = ''; }, 3000); }
+
+  async function copyText(txt, label){
+    try{
+      if (navigator.clipboard && window.isSecureContext){
+        await navigator.clipboard.writeText(txt); say(label + ' copied');
+        return;
+      }
+      throw new Error('no clipboard');
+    } catch(e){
+      codeBox.value = txt; codeBox.select(); say('Select and copy manually');
+    }
+  }
+  copyCodeBtn.addEventListener('click', function(){ copyText(serialize(), 'Code'); });
+  copyLinkBtn.addEventListener('click', function(){
+    const url = location.href.split('#')[0] + '#p=' + serialize();
+    copyText(url, 'Link');
+  });
+  loadCodeBtn.addEventListener('click', function(){
+    try{
+      const r = deserialize(codeBox.value);
+      applyProject(r); say('Loaded');
+    } catch(err){ say('Could not load: ' + err.message); }
+  });
+  clearAllBtn.addEventListener('click', function(){
+    applyProject({ tracks: blankProject(), bpm: bpm, channel: channel });
+    say('Cleared all four groups');
+  });
+
+  function applyProject(r){
+    tracks = r.tracks;
+    bpm = r.bpm; bpmInput.value = String(bpm);
+    channel = r.channel; channelSelect.value = String(channel);
+    selectedPad = 0;
+    renderGrid(); refreshTabs(); refreshTrackPanel(); clearPlayheadPaint(); scheduleSave();
+  }
+
+  // ---- boot ----------------------------------------------------------
+  (function boot(){
+    let loaded = null, from = '';
+    const hash = location.hash || '';
+    if (hash.indexOf('#p=') === 0){
+      try { loaded = deserialize(decodeURIComponent(hash.slice(3))); from = 'link'; }
+      catch(e){ /* fall through to autosave */ }
+    }
+    if (!loaded){
+      let saved = null;
+      try { saved = localStorage.getItem(LS_PATTERN); } catch(e){}
+      if (saved){ try { loaded = deserialize(saved); from = 'autosave'; } catch(e){} }
+    }
+    if (loaded){ tracks = loaded.tracks; bpm = loaded.bpm; channel = loaded.channel; }
+    bpmInput.value = String(bpm);
+    channelSelect.value = String(channel);
+
+    renderPlayhead();
+    refreshTabs();
+    renderGrid();
+    refreshTrackPanel();
+    booting = false;
+    codeBox.value = serialize();
+    updateTabDots();
+    if (from) say('Restored from ' + from);
+  })();
+
+})();
+</script>
+</body>
+</html>
