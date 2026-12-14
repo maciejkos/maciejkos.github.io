@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timing test guide</title>
+<style>
+  :root { --legacy: #1d4ed8; --newexp: #c2410c; --ok: #15803d; --warn: #b91c1c; --bg: #f8fafc; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: #0f172a; font-size: 20px; line-height: 1.45; }
+  header { background: #0f172a; color: #fff; padding: 10px 16px; }
+  header h1 { font-size: 20px; margin: 0 0 8px; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; }
+  nav button { font-size: 16px; padding: 6px 10px; border: 0; border-radius: 6px; background: #334155; color: #fff; cursor: pointer; }
+  nav button.active { background: #fff; color: #0f172a; font-weight: 700; }
+  nav button.done::after { content: " \2713"; color: #4ade80; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  .banner { padding: 10px 14px; border-radius: 8px; color: #fff; font-weight: 700; margin-bottom: 12px; }
+  .banner.legacy { background: var(--legacy); }
+  .banner.newexp { background: var(--newexp); }
+  .banner.setup { background: #475569; }
+  .stepcount { color: #475569; font-size: 16px; margin-bottom: 6px; }
+  .card { background: #fff; border: 2px solid #cbd5e1; border-radius: 10px; padding: 18px; }
+  .card p { margin: 0 0 12px; }
+  .big { font-size: 24px; font-weight: 700; }
+  .btn { display: inline-block; font-size: 22px; padding: 14px 22px; border: 0; border-radius: 10px; cursor: pointer; background: #0f172a; color: #fff; margin: 8px 6px 0 0; }
+  .btn.go { background: var(--ok); }
+  .btn.huge { font-size: 28px; padding: 24px 28px; width: 100%; background: var(--ok); }
+  .btn.small { font-size: 16px; padding: 8px 12px; background: #64748b; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .cell { display: inline-block; background: #fde68a; padding: 2px 8px; border-radius: 6px; font-weight: 800; color: #0f172a; }
+  /* Exact Qualtrics arrow button replicas (verified live on both surveys: no text on either button). */
+  .qbtn-red  { display: inline-block; background: #d41b2c; color: #fff; padding: 2px 11px; border-radius: 4px; font-weight: 800; font-size: 0.95em; vertical-align: baseline; }
+  .qbtn-blue { display: inline-block; background: #0b6ed0; color: #fff; padding: 2px 13px; border-radius: 4px; font-weight: 800; font-size: 0.95em; vertical-align: baseline; }
+  /* Highlighted click target on countdown screens (distinct from yellow warning and green NOW box). */
+  .qlabel { color: #0f172a; font-weight: 800; }
+  .pick { display: inline-block; background: #dbeafe; color: #1e3a8a; border: 2px solid #2563eb; border-radius: 8px; padding: 2px 12px; font-weight: 800; }
+  .count { font-size: 112px; font-weight: 800; text-align: center; line-height: 1.1; margin: 14px 0 6px; }
+  .count.now { color: #fff; background: var(--ok); border-radius: 12px; }
+  .action { font-size: 26px; font-weight: 700; text-align: center; margin: 10px 0; line-height: 1.5; }
+  .action ol { text-align: left; display: inline-block; margin: 8px auto 0; font-size: 22px; }
+  .warn { background: #fee2e2; color: var(--warn); border: 2px solid var(--warn); border-radius: 8px; padding: 10px 12px; margin: 12px 0; font-weight: 700; }
+  .note { background: #f1f5f9; border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: 18px; }
+  .plan { background: #eff6ff; border: 2px solid #2563eb; border-radius: 8px; padding: 12px 14px; margin: 12px 0; font-size: 19px; }
+  .plan p { margin: 0 0 6px; }
+  .plan ol, .plan ul { margin: 0; }
+  .part { border-top: 1px solid #e2e8f0; padding-top: 10px; margin-top: 10px; }
+  .tools { margin-top: 18px; display: flex; gap: 8px; flex-wrap: wrap; }
+  code, .url { font-family: ui-monospace, Consolas, monospace; font-size: 16px; word-break: break-all; }
+  ol, ul { margin: 0 0 12px; padding-left: 26px; }
+  li { margin-bottom: 8px; }
+  /* Visual orientation examples on Start here */
+  .demo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 16px; }
+  @media (max-width: 620px) { .demo-grid { grid-template-columns: 1fr; } }
+  .demo-box { background: #f8fafc; border: 2px solid #cbd5e1; border-radius: 8px; padding: 12px; font-size: 17px; }
+  .demo-title { font-weight: 800; margin-bottom: 8px; color: #0f172a; }
+  .demo-visual { margin: 8px 0; padding: 10px; background: #fff; border: 1px dashed #94a3b8; border-radius: 6px; text-align: center; }
+  .demo-btn { display: inline-block; background: var(--ok); color: #fff; font-weight: 700; font-size: 16px; padding: 8px 14px; border-radius: 8px; }
+  .demo-btn.wide { display: block; width: 100%; font-size: 17px; padding: 10px 12px; }
+  .demo-num { display: inline-block; font-size: 26px; font-weight: 800; color: #0f172a; margin: 0 6px; }
+  .demo-now { display: inline-block; background: var(--ok); color: #fff; font-size: 26px; font-weight: 800; padding: 2px 14px; border-radius: 8px; margin-left: 6px; }
+  .demo-qbar { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px; }
+  /* Strongest warning: yellow box with thick red border. Always placed FIRST before actions. Never commands a click/tap. */
+  .alarm { background: #ffff00; color: #000; border: 6px solid #b91c1c; border-radius: 10px; padding: 12px 14px; margin: 0 0 14px; font-size: 24px; font-weight: 800; }
+  .alarm p { margin: 0 0 6px; }
+  .alarm p:last-child { margin-bottom: 0; }
+  /* ===================== HIGHLIGHT STYLES FOR MACIEJ =====================
+     hl1: yellow background.                    Example: <span class="hl1">DO NOT scroll.</span>
+     hl2: yellow background, bold, black frame. Example: <span class="hl2">DO NOT scroll.</span>
+     hl3: full-width yellow box, large bold.    Example: <p class="hl3">DO NOT scroll.</p>
+     ======================================================================= */
+  .hl1 { background: #ffff00; color: #000; padding: 0 4px; }
+  .hl2 { background: #ffff00; color: #000; padding: 0 4px; font-weight: 800; outline: 2px solid #000; }
+  .hl3 { display: block; background: #ffff00; color: #000; border: 4px solid #000; border-radius: 8px; padding: 10px 12px; font-size: 1.2em; font-weight: 800; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Timing test guide</h1>
+  <nav id="tabs"></nav>
+</header>
+<main id="app"></main>
+
+<script>
+/* ===================== MACIEJ: EDIT THESE THREE LINKS ===================== */
+const CONFIG = {
+  legacyUrl: 'https://neu.co1.qualtrics.com/jfe/form/SV_aiamnoqOftjFhXw',
+  newUrl:    'https://neu.co1.qualtrics.com/jfe/form/SV_7aEckkMAqoyPbDg',
+  sheetUrl:  'https://docs.google.com/spreadsheets/d/1g6AOgf_akp8ylrBjNweboPOQzmf_rwJ9Mjas8z5w-8U/edit?usp=sharing'
+};
+/* ========================================================================== */
+
+const PLATFORM = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent;
+const OS = /Win/i.test(PLATFORM) ? 'windows' : /Mac/i.test(PLATFORM) ? 'mac' : 'other';
+
+/* Save screenshot to a file on all platforms (Google Sheets does NOT accept direct Ctrl+V / Cmd+V screenshot paste into cells). */
+const SHOT_SAVE = {
+  windows: 'Press <b>Windows key + Shift + S</b> and drag a box around the area. Then click the screenshot pop-up in the bottom-right corner and click <b>Save</b> (save the file to your <b>Desktop</b> or <b>Pictures / Screenshots</b> folder).',
+  mac:     'Press <b>Cmd + Shift + 4</b> (do NOT hold Ctrl) and drag a box around the area. Mac saves the screenshot file automatically to your <b>Desktop</b>.',
+  other:   'Take a screenshot of the area and save it as an image file on your computer.'
+}[OS];
+
+const HALF_KEYS = {
+  windows: 'Click this window once, then press <b>Windows key + Left arrow</b>.',
+  mac:     'Drag the right edge of this window to the middle of the screen (press <b>Cmd + Ctrl + F</b> first if full-screen).',
+  other:   'Drag the right edge of this window to the middle of the screen.'
+}[OS];
+
+function isChrome() {
+  const brands = navigator.userAgentData && navigator.userAgentData.brands;
+  if (brands) return brands.some(b => b.brand === 'Google Chrome');
+  const ua = navigator.userAgent;
+  return /Chrome\//.test(ua) && !/Edg\/|OPR\/|SamsungBrowser|YaBrowser|Vivaldi/.test(ua);
+}
+const IS_CHROME = isChrome();
+const QA_MODE = new URLSearchParams(location.search).get('qa') === '1';
+const CHROME_OK = IS_CHROME || QA_MODE;
+const USE_CHROME = '<div class="alarm"><p>STOP: Open this page in Google Chrome.</p>' +
+  '<p>Copy this page link and paste it into Chrome. If Chrome is NOT installed, contact Maciej.</p></div>';
+
+/* Visual Qualtrics arrow button references matching live surveys (no "Next" or "Back" text on buttons). */
+const FWD_RED  = 'the red <span class="qbtn-red">&rarr;</span> button at the bottom right of the survey page';
+const BACK_RED = 'the red <span class="qbtn-red">&larr;</span> button at the bottom left of the survey page';
+const FWD_BLUE = 'the blue <span class="qbtn-blue">&rarr;</span> button at the bottom right of the survey page';
+const fwdBtn = (copy) => copy === 'newexp' ? FWD_BLUE : FWD_RED;
+
+/* Warnings placed FIRST before any action. Never command a click or tap inside a yellow alarm banner. */
+const NO_CLICK         = '<div class="alarm"><p>STOP: READ ALL STEPS BELOW FIRST. DO NOT CLICK OR TYPE IN THE SURVEY WINDOW.</p></div>';
+const READ_FIRST_CLICK = '<div class="alarm"><p>STOP: READ ALL STEPS BELOW FIRST. DO NOT CLICK YET.</p></div>';
+const READ_FIRST_PHONE = '<div class="alarm"><p>STOP: READ ALL STEPS BELOW FIRST. DO NOT TOUCH THE PHONE YET.</p></div>';
+const NO_CLICK_PAGE    = '<div class="alarm"><p>STOP: DO NOT CLICK INSIDE THE SURVEY PAGE.</p><p>Scroll ONLY with the mouse wheel or touchpad.</p></div>';
+const NO_TAP           = '<div class="alarm"><p>STOP: DO NOT TAP ANY ANSWER ON THE PHONE YET.</p></div>';
+const NO_ANSWERS       = '<div class="alarm"><p>STOP: DO NOT CLICK ANY ANSWER CHOICES IN THE SURVEY.</p></div>';
+const NO_ANSWERS_PHONE = '<div class="alarm"><p>STOP: DO NOT TAP ANY ANSWER CHOICES ON THE PHONE.</p></div>';
+const DO_NOT_CLOSE     = '<div class="alarm"><p>STOP: DO NOT CLOSE THE SURVEY WINDOW.</p></div>';
+const DO_NOT_CLOSE_YET = '<div class="alarm"><p>STOP: DO NOT CLOSE THE SURVEY WINDOW YET.</p></div>';
+
+/* Hints above the countdown (never bold the word NOW in prose so nothing competes visually with the big green NOW box). */
+const SEE_TQ1   = '<b>DO NOT CLICK before the big green box appears.</b> If Test question 1 Choice A is hidden, point at the survey window and scroll down with your mouse wheel or touchpad.';
+const SEE_TQ1_B = '<b>DO NOT CLICK before the big green box appears.</b> If Test question 1 Choice B is hidden, point at the survey window and scroll down with your mouse wheel or touchpad.';
+const SEE_TQ2   = '<b>DO NOT CLICK before the big green box appears.</b> Point at the survey window and scroll down with your mouse wheel or touchpad until Test question 2 Choice A is visible.';
+
+/* Blue instruction box shown BEFORE any timer starts so the RA reads calmly with zero clock pressure. */
+const planBox = (title, itemsHtml) => '<div class="plan"><p><b>' + title + '</b></p>' + itemsHtml + '</div>';
+
+function browserName() {
+  const ua = navigator.userAgent;
+  let m;
+  if ((m = ua.match(/Edg\/([\d.]+)/))) return 'Microsoft Edge ' + m[1];
+  if ((m = ua.match(/Firefox\/([\d.]+)/))) return 'Firefox ' + m[1];
+  if ((m = ua.match(/Chrome\/([\d.]+)/))) return (IS_CHROME ? 'Google Chrome ' : 'Chromium (not Google Chrome) ') + m[1];
+  if ((m = ua.match(/Version\/([\d.]+).*Safari/))) return 'Safari ' + m[1];
+  return ua;
+}
+
+/* ---------- Step builders ---------- */
+const info   = (html, btnLabel) => ({ type: 'info', html, btnLabel: btnLabel || 'Done. Next step' });
+const open   = (minutes, extra) => ({ type: 'open', minutes, extra: extra || '' });
+const reopen = (extra) => ({ type: 'reopen', extra: extra || '' });
+const start  = (html, label, alarm) => ({ type: 'start', html, label, alarm });
+const at     = (t, action, hint, manualNext) => ({ type: 'at', t, action, hint, manualNext: !!manualNext });
+const rec    = (cell, desc, read, what, ifNone) => ({ type: 'rec', cell, desc, read, what, ifNone });
+const shot   = (cell, label, what) => ({ type: 'shot', cell, label, what });
+const close  = () => ({ type: 'close' });
+const phone  = (minutes) => ({ type: 'phone', minutes });
+const finish = () => ({ type: 'finish' });
+
+function toResults(clicks, onPhone, copy) {
+  const act = onPhone ? 'Tap' : 'Click';
+  const where = onPhone ? 'on the phone' : 'in the survey window';
+  const times = clicks === 1 ? '1 time' : clicks + ' times';
+  return info(
+    (onPhone ? NO_ANSWERS_PHONE : NO_ANSWERS) +
+    '<p class="big">Go to the Results page.</p>' +
+    '<ol>' +
+    '<li>' + act + ' ' + fwdBtn(copy || 'legacy') + ' ' + where + ' <b>' + times + '</b>.</li>' +
+    (clicks > 1 ? '<li>Wait for each new page to load before the next ' + act.toLowerCase() + '.</li>' : '') +
+    '<li>Answer NOTHING on the way.</li>' +
+    '<li>Stop when the word <b>Results</b> is at the top of the survey page.</li>' +
+    '<li>Click <b>Done. Next step</b> below.</li>' +
+    '</ol>');
+}
+
+const FIRST_LIST  = '<b>Values saved by Qualtrics</b>';
+const SECOND_LIST = '<b>Values stored in this browser tab</b>';
+const NO_NUMBER = 'If there is NO line or NO number, type <b>empty</b> and press <b>Enter</b>.';
+
+function diagRec(cell, testName, label) {
+  return rec(cell, testName + ' &mdash; Diagnostic panel: ' + label,
+    NO_CLICK_PAGE +
+    '<ol><li>Look at the <b>Diagnostic panel</b> table at the top of page 1 in the survey window.</li>' +
+    '<li>Find the line <b>' + label + '</b>.</li>' +
+    '<li>Read the text in the right column.</li></ol>',
+    'that text', '');
+}
+function valueRec(cell, testName, list, field, onPhone, extraNote) {
+  const listShort = list === FIRST_LIST ? 'Values saved by Qualtrics' : 'Values stored in this browser tab';
+  const noUnit = list === SECOND_LIST ? ' Type ONLY the number (do NOT type "s").' : '';
+  return rec(cell, testName + ' &mdash; ' + listShort + ': ' + field,
+    '<ol><li>' + (onPhone ? 'On the phone, look under ' : 'In the survey window, look under ') + list + '.</li>' +
+    '<li>Find <b>' + field + '</b> and read the number after it.' + noUnit + '</li></ol>' +
+    (extraNote ? '<p class="note">' + extraNote + '</p>' : ''),
+    'that number', NO_NUMBER);
+}
+
+const BASIC_PLAN = planBox('Steps you will follow once the survey opens:',
+  '<ol>' +
+  '<li>Click <b>Open the survey</b> at the bottom of this screen. A survey window will open on the right half of your screen.</li>' +
+  '<li>On the next screen, wait for page 1 of the survey to finish loading, then click <b>Page 1 is visible NOW</b> to start the countdown.</li>' +
+  '<li>Wait <b>10 seconds</b>. When the big green <b>NOW</b> box appears, in <b>Test question 1</b> click <b>Choice A</b>.</li>' +
+  '<li>Scroll down with your mouse wheel or touchpad until <b>Test question 2</b> is visible. Wait <b>10 more seconds</b>. When the big green <b>NOW</b> box appears again, in <b>Test question 2</b> click <b>Choice A</b>.</li>' +
+  '</ol>');
+
+function basicTest(testName, copy, cells, shotCells) {
+  return [
+    open(4, BASIC_PLAN),
+    start(
+      planBox('What you will click after starting the countdown:',
+        '<ol>' +
+        '<li>Wait <b>10 seconds</b>. When the big green box appears, in <b>Test question 1</b> click <b>Choice A</b>.</li>' +
+        '<li>Wait <b>10 more seconds</b>. When the big green box appears again, in <b>Test question 2</b> click <b>Choice A</b>.</li>' +
+        '</ol>') +
+      '<ol>' +
+      '<li>Look at the survey window on the right.</li>' +
+      '<li>Wait until page 1 finishes loading.</li>' +
+      '<li>Click <b>Page 1 is visible NOW</b> below right away.</li>' +
+      '</ol>',
+      'Page 1 is visible NOW', READ_FIRST_CLICK),
+    at(10, '<span class="qlabel">Test question 1:</span> <span class="pick">Click Choice A</span>', SEE_TQ1),
+    at(20, '<span class="qlabel">Test question 2:</span> <span class="pick">Click Choice A</span>', SEE_TQ2),
+    info(
+      NO_CLICK_PAGE +
+      '<ol>' +
+      '<li>Move your mouse pointer over the survey window.</li>' +
+      '<li>Scroll up to the top using ONLY your mouse wheel or touchpad.</li>' +
+      '<li>Click <b>Done. Next step</b> below.</li>' +
+      '</ol>'),
+    shot(shotCells[0], testName + ' - Diagnostic panel',
+      NO_CLICK_PAGE +
+      '<ol>' +
+      '<li>Find the 6-line <b>Diagnostic panel</b> table at the top of page 1, right under <b>Diagnostic panel.</b></li>' +
+      '<li>If there is NO table at the top of page 1, <b>STOP</b> and contact Maciej.</li>' +
+      '<li>Save a screenshot of the whole table: ' + SHOT_SAVE + '</li>' +
+      '</ol>'),
+    diagRec(cells[0], testName, 'Layout (detected)'),
+    diagRec(cells[1], testName, 'jQuery loaded'),
+    diagRec(cells[2], testName, 'Question boxes found'),
+    diagRec(cells[3], testName, 'setEmbeddedData present'),
+    diagRec(cells[4], testName, 'setJSEmbeddedData present'),
+    toResults(4, false, copy),
+    valueRec(cells[5], testName, FIRST_LIST, 'TQ1_time'),
+    valueRec(cells[6], testName, SECOND_LIST, 'TQ1_time'),
+    valueRec(cells[7], testName, FIRST_LIST, 'TQ2_time'),
+    valueRec(cells[8], testName, SECOND_LIST, 'TQ2_time'),
+    shot(shotCells[1], testName + ' - Results', '<ol><li>Save a screenshot of the whole Results page: ' + SHOT_SAVE + '</li></ol>'),
+    close()
+  ];
+}
+
+function copyName(copy) {
+  return copy === 'legacy' ? 'LEGACY survey' : 'NEW EXPERIENCE survey';
+}
+
+/* ---------- The 8 tests (1 single round, Results cells D2 to D33, Screenshots cells B2 to J2) ---------- */
+const TESTS = [
+  { id: 'T1', title: 'Test 1', name: 'Basic timing', copy: 'legacy',
+    steps: basicTest('Test 1', 'legacy', ['D3','D4','D5','D6','D7','D8','D9','D10','D11'], ['B2','C2']) },
+  { id: 'T2', title: 'Test 2', name: 'Basic timing', copy: 'newexp',
+    steps: basicTest('Test 2', 'newexp', ['D12','D13','D14','D15','D16','D17','D18','D19','D20'], ['D2','E2']) },
+  { id: 'T3', title: 'Test 3', name: 'Second run in the same window', copy: 'legacy',
+    steps: [
+      open(4,
+        planBox('Steps you will follow once the survey opens:',
+          '<ol>' +
+          '<li>You will complete this survey <b>2 times in the SAME survey window</b>.</li>' +
+          '<li>Click <b>Open the survey</b> at the bottom of this screen.</li>' +
+          '<li><b>Run 1:</b> Wait for page 1 to load, click <b>Page 1 is visible NOW</b>, wait <b>10 seconds</b>, and when the big green box appears, in <b>Test question 1</b> click <b>Choice A</b>.</li>' +
+          '<li>Submit Run 1 WITHOUT closing the survey window.</li>' +
+          '<li><b>Run 2 (same window):</b> Reopen the survey in the same window, wait for page 1 to load, click <b>Page 1 is visible NOW</b>, wait <b>8 seconds</b>, and when the big green box appears, in <b>Test question 1</b> click <b>Choice A</b>.</li>' +
+          '</ol>')),
+      start(
+        planBox('What you will click after starting the countdown (Run 1):',
+          '<ol><li>Wait <b>10 seconds</b>. When the big green box appears, in <b>Test question 1</b> click <b>Choice A</b>.</li></ol>') +
+        '<ol><li>Wait until page 1 finishes loading in the survey window.</li>' +
+        '<li>Click <b>Page 1 is visible NOW</b> below right away.</li></ol>',
+        'Page 1 is visible NOW', READ_FIRST_CLICK),
+      at(10, '<span class="qlabel">Test question 1:</span> <span class="pick">Click Choice A</span>', SEE_TQ1),
+      toResults(4, false, 'legacy'),
+      valueRec('D21', 'Test 3 (Run 1)', FIRST_LIST, 'TQ1_time', false, 'This is Run 1. DO NOT close the survey window.'),
+      info(
+        DO_NOT_CLOSE +
+        '<ol>' +
+        '<li>Click ' + FWD_RED + ' 1 time in the survey window.</li>' +
+        '<li>Wait for: <b>"Your response has been recorded."</b></li>' +
+        '<li>Leave the survey window OPEN.</li>' +
+        '<li>Click <b>Done. Next step</b> below.</li>' +
+        '</ol>'),
+      reopen(
+        planBox('Steps you will follow for Run 2 (same survey window):',
+          '<ol>' +
+          '<li>Click <b>Open the survey again</b> at the bottom of this screen.</li>' +
+          '<li>On the next screen, wait for page 1 to finish loading again, then click <b>Page 1 is visible NOW</b>.</li>' +
+          '<li>Wait <b>8 seconds</b>. When the big green box appears, in <b>Test question 1</b> click <b>Choice A</b>.</li>' +
+          '</ol>')),
+      start(
+        planBox('What you will click after starting the countdown (Run 2):',
+          '<ol><li>Wait <b>8 seconds</b>. When the big green box appears, in <b>Test question 1</b> click <b>Choice A</b>.</li></ol>') +
+        '<ol><li>Wait until page 1 finishes loading again in the survey window.</li>' +
+        '<li>Click <b>Page 1 is visible NOW</b> below right away.</li></ol>',
+        'Page 1 is visible NOW', READ_FIRST_CLICK),
+      at(8, '<span class="qlabel">Test question 1:</span> <span class="pick">Click Choice A</span>', SEE_TQ1),
+      toResults(4, false, 'legacy'),
+      valueRec('D22', 'Test 3 (Run 2)', FIRST_LIST, 'TQ1_time', false, 'This is Run 2.'),
+      shot('F2', 'Test 3 - Results (Run 2)', '<ol><li>Save a screenshot of the whole Results page: ' + SHOT_SAVE + '</li></ol>'),
+      close()
+    ] },
+  { id: 'T4', title: 'Test 4', name: 'Matrix rows', copy: 'legacy',
+    steps: [
+      open(3,
+        planBox('Steps you will follow once the survey opens:',
+          '<ol>' +
+          '<li>Click <b>Open the survey</b> at the bottom of this screen.</li>' +
+          '<li>On page 1 of the survey, answer NOTHING. Click ' + FWD_RED + ' 1 time to open page 2 (<b>Test matrix</b>).</li>' +
+          '<li>As soon as page 2 loads, click <b>Page 2 (Test matrix) is visible NOW</b> to start the countdown.</li>' +
+          '<li>Wait <b>6 seconds</b>. When the big green box appears, in <b>Row A</b> click <b>column 1</b>.</li>' +
+          '<li>Wait <b>11 more seconds</b>. When the big green box appears again, in <b>Row B</b> click <b>column 3</b>.</li>' +
+          '<li>Wait <b>16 more seconds</b>. When the big green box appears again, in <b>Row C</b> click <b>column 5</b>.</li>' +
+          '</ol>' +
+          '<p>Note: On page 2, you may see a 5-column table OR a vertical list of choices under each row. Either layout is fine &mdash; in Row A click <b>1</b>, in Row B click <b>3</b>, and in Row C click <b>5</b>.</p>')),
+      start(
+        planBox('What you will click on Page 2 after starting the countdown:',
+          '<ol>' +
+          '<li>Wait <b>6 seconds</b>: in <b>Row A</b>, click <b>column 1</b>.</li>' +
+          '<li>Wait <b>11 more seconds</b>: in <b>Row B</b>, click <b>column 3</b>.</li>' +
+          '<li>Wait <b>16 more seconds</b>: in <b>Row C</b>, click <b>column 5</b>.</li>' +
+          '</ol>') +
+        '<ol>' +
+        '<li>Wait until page 1 finishes loading. Answer NOTHING on page 1.</li>' +
+        '<li>Click ' + FWD_RED + ' 1 time to open page 2 (<b>Test matrix</b>).</li>' +
+        '<li>As soon as page 2 loads, click <b>Page 2 (Test matrix) is visible NOW</b> below right away.</li>' +
+        '</ol>',
+        'Page 2 (Test matrix) is visible NOW', READ_FIRST_CLICK),
+      at(6,  '<span class="qlabel">Row A:</span> <span class="pick">Click column 1</span>', '<b>DO NOT CLICK before the big green box appears.</b> Table or vertical list &mdash; either layout is fine.'),
+      at(17, '<span class="qlabel">Row B:</span> <span class="pick">Click column 3</span>', '<b>DO NOT CLICK before the big green box appears.</b> Scroll with your mouse wheel or touchpad if Row B is hidden.'),
+      at(33, '<span class="qlabel">Row C:</span> <span class="pick">Click column 5</span>', '<b>DO NOT CLICK before the big green box appears.</b> Scroll with your mouse wheel or touchpad if Row C is hidden.'),
+      toResults(3, false, 'legacy'),
+      valueRec('D23', 'Test 4', FIRST_LIST, 'TMAT_1_time'),
+      valueRec('D24', 'Test 4', FIRST_LIST, 'TMAT_2_time'),
+      valueRec('D25', 'Test 4', FIRST_LIST, 'TMAT_3_time'),
+      shot('G2', 'Test 4 - Results', '<ol><li>Save a screenshot of the whole Results page: ' + SHOT_SAVE + '</li></ol>'),
+      close()
+    ] },
+  { id: 'T5', title: 'Test 5', name: 'Information page', copy: 'legacy',
+    steps: [
+      open(3,
+        planBox('Steps you will follow once the survey opens:',
+          '<ol>' +
+          '<li>Click <b>Open the survey</b> at the bottom of this screen.</li>' +
+          '<li>Answer NOTHING on page 1 or page 2. Click ' + FWD_RED + ' <b>2 times</b> (wait for each page to load) until <b>Information page</b> loads.</li>' +
+          '<li>As soon as <b>Information page</b> loads, click <b>Information page is visible NOW</b> to start the countdown.</li>' +
+          '<li>Wait <b>10 seconds</b>. When the big green box appears, click ' + FWD_RED + ' 1 time to open <b>Test question 4</b>.</li>' +
+          '<li>Wait <b>8 more seconds</b> while <b>Test question 4</b> loads. When the big green box appears again, in <b>Test question 4</b> click <b>Choice A</b>.</li>' +
+          '</ol>')),
+      start(
+        planBox('What you will click after starting the countdown:',
+          '<ol>' +
+          '<li>Wait <b>10 seconds</b>: on <b>Information page</b>, click ' + FWD_RED + ' 1 time.</li>' +
+          '<li>Wait <b>8 more seconds</b>: in <b>Test question 4</b>, click <b>Choice A</b>.</li>' +
+          '</ol>') +
+        '<ol>' +
+        '<li>Answer NOTHING on page 1 or page 2.</li>' +
+        '<li>Click ' + FWD_RED + ' <b>2 times</b> (wait for each page to load).</li>' +
+        '<li>As soon as <b>Information page</b> loads, click <b>Information page is visible NOW</b> below right away.</li>' +
+        '</ol>',
+        'Information page is visible NOW', READ_FIRST_CLICK),
+      at(10, '<span class="qlabel">Information page:</span> <span class="pick">Click the red <span class="qbtn-red">&rarr;</span> button</span>', '<b>DO NOT CLICK before the big green box appears.</b>'),
+      at(18, '<span class="qlabel">Test question 4:</span> <span class="pick">Click Choice A</span>',
+         '<b>DO NOT CLICK before the big green box appears.</b> Wait for Test question 4 to load. If it is NOT loaded when the green box appears, click <b>Start this test again</b>.'),
+      toResults(1, false, 'legacy'),
+      valueRec('D26', 'Test 5', FIRST_LIST, 'TQ4_time'),
+      shot('H2', 'Test 5 - Results', '<ol><li>Save a screenshot of the whole Results page: ' + SHOT_SAVE + '</li></ol>'),
+      close()
+    ] },
+  { id: 'T6', title: 'Test 6', name: 'Back button', copy: 'legacy',
+    steps: [
+      open(3,
+        planBox('Steps you will follow once the survey opens:',
+          '<ol>' +
+          '<li>Click <b>Open the survey</b> at the bottom of this screen.</li>' +
+          '<li><b>First visit to page 1:</b> Wait for page 1 to load, click <b>Page 1 is visible NOW</b>, wait <b>8 seconds</b>, and when the big green box appears, in <b>Test question 1</b> click <b>Choice A</b>.</li>' +
+          '<li>Go forward to page 2 by clicking ' + FWD_RED + ' 1 time, then go back to page 1 by clicking ' + BACK_RED + ' 1 time.</li>' +
+          '<li><b>Second visit to page 1:</b> As soon as page 1 loads again, click <b>Page 1 is visible NOW</b>, wait <b>8 seconds</b>, and when the big green box appears, in <b>Test question 1</b> click <b>Choice B</b>.</li>' +
+          '</ol>')),
+      start(
+        planBox('What you will click after starting the countdown (First visit):',
+          '<ol><li>Wait <b>8 seconds</b>. When the big green box appears, in <b>Test question 1</b> click <b>Choice A</b>.</li></ol>') +
+        '<ol><li>Wait until page 1 finishes loading.</li>' +
+        '<li>Click <b>Page 1 is visible NOW</b> below right away.</li></ol>',
+        'Page 1 is visible NOW', READ_FIRST_CLICK),
+      at(8, '<span class="qlabel">Test question 1:</span> <span class="pick">Click Choice A</span>', SEE_TQ1),
+      info(
+        NO_ANSWERS +
+        '<ol>' +
+        '<li>Click ' + FWD_RED + ' 1 time in the survey window.</li>' +
+        '<li>Wait until page 2 (<b>Test matrix</b>) loads. Answer NOTHING on page 2.</li>' +
+        '<li>Click <b>Done. Next step</b> below.</li>' +
+        '</ol>'),
+      start(
+        planBox('What you will click after returning to page 1 (Second visit):',
+          '<ol><li>Wait <b>8 seconds</b>. When the big green box appears, in <b>Test question 1</b> click <b>Choice B</b>.</li></ol>') +
+        '<ol>' +
+        '<li>Look at where <b>Page 1 is visible NOW</b> is at the bottom of this guide first.</li>' +
+        '<li>Click ' + BACK_RED + ' 1 time in the survey window.</li>' +
+        '<li>As soon as page 1 finishes loading again, click <b>Page 1 is visible NOW</b> below right away.</li>' +
+        '</ol>',
+        'Page 1 is visible NOW', READ_FIRST_CLICK),
+      at(8, '<span class="qlabel">Test question 1:</span> <span class="pick">Click Choice B</span>', SEE_TQ1_B),
+      toResults(4, false, 'legacy'),
+      valueRec('D27', 'Test 6', FIRST_LIST, 'TQ1_time'),
+      shot('I2', 'Test 6 - Results', '<ol><li>Save a screenshot of the whole Results page: ' + SHOT_SAVE + '</li></ol>'),
+      close()
+    ] },
+  { id: 'T7', title: 'Test 7', name: 'Scrolling on a phone', copy: 'legacy', onPhone: true,
+    steps: [
+      phone(4),
+      info(
+        NO_TAP +
+        '<ol>' +
+        '<li>Hold your phone upright.</li>' +
+        '<li>Swipe up slowly until BOTH the bold words <b>"Test question 1"</b> AND <b>Choice A</b> are visible on the phone screen.</li>' +
+        '<li>Click <b>Done. Next step</b> below.</li>' +
+        '</ol>'),
+      info(
+        READ_FIRST_PHONE +
+        '<p><b>Read these instructions before you touch your phone.</b> Nothing is timed yet.</p>' +
+        planBox('What you will do on the next two screens:',
+          '<ol>' +
+          '<li>On the NEXT screen, in <b>Test question 1</b> on your phone you will tap <b>Choice A</b> and click <b>I tapped Choice A NOW</b> on your computer <b>at the same second</b>.</li>' +
+          '<li>Then you will wait <b>10 seconds</b> WITHOUT touching the phone screen.</li>' +
+          '<li>When the big green box appears on your computer, you will do <b>4 quick moves</b> on your phone:<br>' +
+          '&nbsp;&nbsp;a. Put your finger on the bold words <b>"Test question 1"</b>.<br>' +
+          '&nbsp;&nbsp;b. Swipe up to <b>Test question 2</b>.<br>' +
+          '&nbsp;&nbsp;c. In <b>Test question 2</b>, tap <b>Choice A</b>.<br>' +
+          '&nbsp;&nbsp;d. Tap ' + FWD_RED + ' right away.</li>' +
+          '</ol>') +
+        '<p>Read all 4 moves calmly now. Click <b>I read all 4 moves. Next step</b> when ready.</p>',
+        'I read all 4 moves. Next step'),
+      start(
+        '<ol>' +
+        '<li>First, hover your computer mouse directly over <b>I tapped Choice A NOW</b> below (do NOT click yet).</li>' +
+        '<li>Get your other hand ready over <b>Test question 1, Choice A</b> on your phone.</li>' +
+        '<li>Tap <b>Choice A</b> on your phone AND click <b>I tapped Choice A NOW</b> on your computer <b>at the same second</b>.</li>' +
+        '</ol>',
+        'I tapped Choice A NOW', READ_FIRST_PHONE),
+      at(10,
+         'When the big green box appears, do these 4 moves on your phone:<ol>' +
+         '<li>Put your finger on <b>"Test question 1"</b></li>' +
+         '<li>Swipe up to <b>Test question 2</b></li>' +
+         '<li><span class="qlabel">Test question 2:</span> <span class="pick">Tap Choice A</span></li>' +
+         '<li><span class="pick">Tap the red <span class="qbtn-red">&rarr;</span> button</span> right away</li>' +
+         '</ol>',
+         '<b>DO NOT TOUCH your phone screen before the big green box appears.</b> (Ignore any yellow warning next to "Test question 1".)',
+         true),
+      toResults(3, true, 'legacy'),
+      valueRec('D28', 'Test 7 (Phone)', FIRST_LIST, 'TQ1_time', true),
+      valueRec('D29', 'Test 7 (Phone)', FIRST_LIST, 'TQ2_time', true),
+      info(
+        '<ol>' +
+        '<li>Take a screenshot of the Results page on your phone and keep it on your phone. (Do NOT upload it to Google Sheets.)</li>' +
+        '<li>Tap ' + FWD_RED + ' 1 more time on your phone.</li>' +
+        '<li>Wait for: <b>"Your response has been recorded."</b></li>' +
+        '<li>Click <b>Done. Next step</b> below.</li>' +
+        '</ol>'),
+      rec('D30', 'Test 7 (Phone) &mdash; Phone model', '<ol><li>Check your phone model (open Settings, then About). Examples: iPhone 13, Galaxy S21.</li></ol>', 'your phone model', ''),
+      rec('D31', 'Test 7 (Phone) &mdash; Phone browser', '<ol><li>Check which browser you used on the phone. Examples: Safari, Chrome.</li></ol>', 'your phone browser', ''),
+      finish()
+    ] },
+  { id: 'T8', title: 'Test 8', name: 'Clicking without answering', copy: 'legacy',
+    steps: [
+      open(3,
+        planBox('Steps you will follow once the survey opens:',
+          '<ol>' +
+          '<li>Click <b>Open the survey</b> at the bottom of this screen.</li>' +
+          '<li>On the next screen, wait for page 1 of the survey to finish loading, then click <b>Page 1 is visible NOW</b> to start the countdown.</li>' +
+          '<li>Wait <b>8 seconds</b>. When the big green box appears, in <b>Test question 1</b> click ONLY the bold heading words <b>"Test question 1"</b>. <b>DO NOT click Choice A, B, or C!</b></li>' +
+          '<li>Scroll down with your mouse wheel or touchpad until <b>Test question 2</b> is visible. Wait <b>8 more seconds</b>. When the big green box appears again, in <b>Test question 2</b> click <b>Choice A</b>.</li>' +
+          '</ol>')),
+      start(
+        planBox('What you will click after starting the countdown:',
+          '<ol>' +
+          '<li>Wait <b>8 seconds</b>: in <b>Test question 1</b>, click ONLY the bold heading <b>"Test question 1"</b> (NOT Choice A, B, or C).</li>' +
+          '<li>Wait <b>8 more seconds</b>: in <b>Test question 2</b>, click <b>Choice A</b>.</li>' +
+          '</ol>') +
+        '<ol><li>Wait until page 1 finishes loading.</li>' +
+        '<li>Click <b>Page 1 is visible NOW</b> below right away.</li></ol>',
+        'Page 1 is visible NOW', READ_FIRST_CLICK),
+      at(8,  '<span class="qlabel">Test question 1:</span> <span class="pick">Click ONLY the bold heading "Test question 1"</span>',
+         '<b>DO NOT click Choice A, B, or C!</b> Click ONLY the bold heading words <b>"Test question 1"</b> when the big green box appears.'),
+      at(16, '<span class="qlabel">Test question 2:</span> <span class="pick">Click Choice A</span>', SEE_TQ2),
+      toResults(4, false, 'legacy'),
+      valueRec('D32', 'Test 8', FIRST_LIST, 'TQ1_time'),
+      valueRec('D33', 'Test 8', FIRST_LIST, 'TQ2_time'),
+      shot('J2', 'Test 8 - Results', '<ol><li>Save a screenshot of the whole Results page: ' + SHOT_SAVE + '</li></ol>'),
+      close()
+    ] }
+];
+
+const SETUP = { id: 'S', title: 'Start here' };
+const FIRST_CELL = 'D2';
+const LAST_CELL  = 'D33';
+
+/* ---------- State ---------- */
+const KEY = 'timingGuide.v6';
+let state = { done: {}, step: {}, tab: 'S', attempts: {}, sessionId: '' };
+try { state = Object.assign(state, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+if (!state.sessionId) state.sessionId = Math.random().toString(36).slice(2, 6);
+if (!state.attempts) state.attempts = {};
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+let phaseT0 = null;
+let ticker = null, advanceTimer = null;
+let surveyWin = null, surveyWinName = null;
+let currentAttempt = {};
+
+let reloadNote = '';
+(function checkReload() {
+  const t = TESTS.find(x => x.id === state.tab);
+  if (t && !t.onPhone && (state.step[t.id] || 0) > 0) {
+    state.step[t.id] = 0; save();
+    reloadNote = '<div class="alarm"><p>This page was reloaded. This test restarted at Step 1.</p>' +
+                 '<p>Close any old survey window before clicking Open the survey.</p></div>';
+  }
+})();
+let audio = null, scheduled = [];
+
+/* ---------- Sound ---------- */
+function unlockAudio() {
+  if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; } }
+  if (audio && audio.state === 'suspended') audio.resume();
+}
+function beepAt(delaySec, freq, dur) {
+  if (!audio || delaySec < 0) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.value = freq; g.gain.value = 0.2;
+  o.connect(g); g.connect(audio.destination);
+  const t = audio.currentTime + delaySec;
+  o.start(t); o.stop(t + dur);
+  scheduled.push(o);
+}
+function cancelBeeps() { scheduled.forEach(o => { try { o.stop(); } catch (e) {} }); scheduled = []; }
+
+/* ---------- Survey window and spreadsheet ---------- */
+function nextTestId(test, sameWindow) {
+  if (!sameWindow || !currentAttempt[test.id]) {
+    state.attempts[test.id] = (state.attempts[test.id] || 0) + 1;
+    currentAttempt[test.id] = state.attempts[test.id];
+    save();
+  }
+  const runSuffix = test.id === 'T3' ? (sameWindow ? '_r2' : '_r1') : '';
+  return 'RA_' + state.sessionId + '_' + test.id + '_a' + currentAttempt[test.id] + runSuffix;
+}
+function surveyUrl(copy, testId) {
+  const base = copy === 'legacy' ? CONFIG.legacyUrl : CONFIG.newUrl;
+  return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'test_id=' + encodeURIComponent(testId);
+}
+function openSurvey(test, sameWindow) {
+  const tid = nextTestId(test, sameWindow);
+  if (!sameWindow || !surveyWinName) surveyWinName = test.id + '_' + Date.now();
+  const w = Math.floor(screen.availWidth / 2), h = screen.availHeight;
+  surveyWin = window.open(surveyUrl(test.copy, tid), surveyWinName,
+                          'width=' + w + ',height=' + h + ',left=' + w + ',top=0');
+  return !!surveyWin;
+}
+function closeSurvey() { try { if (surveyWin && !surveyWin.closed) surveyWin.close(); } catch (e) {} surveyWin = null; }
+
+const SHEET_LINK = (text) => '<a target="timingSheet" href="' + CONFIG.sheetUrl + '">' + text + '</a>';
+const SHEET_PART = (lines) =>
+  '<div class="part"><p><b>In the Google Sheet:</b></p>' + lines +
+  '<p>Then come back to this guide tab.</p>' +
+  '<p class="note">Closed the sheet tab? ' + SHEET_LINK('Open the spreadsheet again') + '.</p></div>';
+
+/* ---------- Rendering ---------- */
+const app = document.getElementById('app');
+function el(html) { app.innerHTML = html; }
+function stopTimers() { clearInterval(ticker); clearTimeout(advanceTimer); ticker = advanceTimer = null; cancelBeeps(); }
+
+function renderTabs() {
+  document.getElementById('title').textContent = 'Timing test guide (8 tests)';
+  const nav = document.getElementById('tabs');
+  const items = [SETUP].concat(TESTS);
+  nav.innerHTML = items.map(t =>
+    '<button data-tab="' + t.id + '" class="' + (state.tab === t.id ? 'active ' : '') + (state.done[t.id] ? 'done' : '') + '">' + t.title + '</button>').join('');
+  nav.querySelectorAll('button').forEach(b => b.onclick = () => {
+    if (b.dataset.tab === state.tab) return;
+    const cur = TESTS.find(t => t.id === state.tab);
+    const resets = cur && !cur.onPhone && (state.step[cur.id] || 0) > 0;
+    if ((phaseT0 !== null || resets) &&
+        !confirm('This test is not finished. If you leave, the survey window will close and this test will restart at Step 1. Leave?')) return;
+    stopTimers(); phaseT0 = null; closeSurvey(); surveyWinName = null;
+    if (resets) state.step[cur.id] = 0;
+    state.tab = b.dataset.tab; save(); render();
+  });
+}
+
+function configProblems() {
+  const p = [];
+  if (/PASTE_/.test(CONFIG.legacyUrl)) p.push('the link to the legacy survey');
+  if (/PASTE_/.test(CONFIG.newUrl)) p.push('the link to the new experience survey');
+  if (/PASTE_/.test(CONFIG.sheetUrl)) p.push('the link to the spreadsheet');
+  return p;
+}
+
+function renderSetup() {
+  const probs = configProblems();
+  el('<div class="banner setup">Start here. Read once before Test 1.</div>' +
+    (CHROME_OK ? '' : USE_CHROME) +
+    (probs.length ? '<div class="warn"><p>STOP: Links are missing:</p><ul>' + probs.map(x => '<li>' + x + '</li>').join('') + '</ul><p>Contact Maciej.</p></div>' : '') +
+    '<div class="card">' +
+    '<p class="big">8 short tests (about 25 minutes total)</p>' +
+    '<p>You will do Tests 1 to 6 and Test 8 on your computer. You will do Test 7 on your phone.</p>' +
+    '<p class="note"><b>Need help?</b> If you get stuck or something does not work on any step, STOP and contact Maciej.</p>' +
+    '<p class="big">1. Prepare your screen and sound</p>' +
+    '<ol>' +
+    '<li>Use <b>Google Chrome</b> on a computer with a mouse or touchpad. Sign in to a Google account in Chrome first (otherwise Google Sheets disables Insert Image). Keep your phone nearby for Test 7.</li>' +
+    '<li>Close other apps. Keep 1 email or message app open (for Test 7).</li>' +
+    '<li>Move this window to the <b>left half</b> of your screen. You must be able to see this guide on the left half and the survey window on the right half at the same time. ' + HALF_KEYS + '</li>' +
+    '<li>Turn your sound ON. If needed to hear well, connect headphones.</li>' +
+    '</ol>' +
+    '<p class="big">2. How every timed test works</p>' +
+    '<p>Look at these 4 screen elements now so you recognize them before Test 1 starts:</p>' +
+    '<div class="demo-grid">' +
+      '<div class="demo-box">' +
+        '<div class="demo-title">A. Open the survey</div>' +
+        '<div class="demo-visual"><span class="demo-btn">Open the survey</span></div>' +
+        '<div>Click this button to open the Qualtrics survey in a window on the right half of your screen. Nothing is timed yet.</div>' +
+      '</div>' +
+      '<div class="demo-box">' +
+        '<div class="demo-title">B. Start the countdown</div>' +
+        '<div class="demo-visual"><span class="demo-btn wide">Page 1 is visible NOW</span></div>' +
+        '<div>On the next screen, wait for the survey page to load, then click this wide button (or press <b>Space</b>) to start the countdown.</div>' +
+      '</div>' +
+      '<div class="demo-box">' +
+        '<div class="demo-title">C. The countdown box</div>' +
+        '<div class="demo-visual"><span class="demo-num">3</span><span class="demo-num">2</span><span class="demo-num">1</span><span class="demo-now">NOW</span></div>' +
+        '<div>Wait for the 3 beeps. Click in the survey ONLY when the big green <b>NOW</b> box appears. If you click early or more than 1 second late, click <b>Start this test again</b> at the bottom.</div>' +
+      '</div>' +
+      '<div class="demo-box">' +
+        '<div class="demo-title">D. Survey arrow buttons</div>' +
+        '<div class="demo-visual"><div class="demo-qbar"><span><span class="qbtn-red">&larr;</span></span><span><span class="qbtn-red">&rarr;</span> &nbsp; <span class="qbtn-blue">&rarr;</span></span></div></div>' +
+        '<div>Qualtrics arrow buttons have NO text on them. On Legacy tests, click the red <span class="qbtn-red">&rarr;</span> at the bottom right to go forward and the red <span class="qbtn-red">&larr;</span> at the bottom left to go back. On Test 2 (New Experience), the forward button is blue <span class="qbtn-blue">&rarr;</span> at the bottom right.</div>' +
+      '</div>' +
+    '</div>' +
+    '<p class="big">3. Check sound and pop-ups</p>' +
+    '<button class="btn" id="tsound">Test the sound</button>' +
+    '<button class="btn" id="twin">Test the survey window</button>' +
+    '<p id="tres" class="note" style="display:none"></p>' +
+    '<p class="big">4. Open the Google Sheet</p>' +
+    '<ol>' +
+    '<li>' + SHEET_LINK('Click here to open the spreadsheet') + ' (it will open in a new tab).</li>' +
+    '<li>Make sure you are signed in to Google at the top right of Google Sheets (otherwise Insert Image is disabled).</li>' +
+    '<li>Click the <b>Results</b> tab at the bottom of Google Sheets.</li>' +
+    '<li>Click <b>cell <span class="cell">' + FIRST_CELL + '</span></b> (Row 2: Start here &mdash; Computer browser).</li>' +
+    '<li>Type <b>' + browserName() + '</b> and press <b>Enter</b>.</li>' +
+    '<li>Come back to this guide tab.</li>' +
+    '</ol>' +
+    '<button class="btn go" id="gotest">Go to Test 1</button>' +
+    '</div>');
+  const res = document.getElementById('tres');
+  document.getElementById('tsound').onclick = () => {
+    unlockAudio(); beepAt(0, 880, 0.15); beepAt(0.5, 1320, 0.4);
+    res.style.display = 'block'; res.innerHTML = 'Did you hear 2 beeps? If NOT, turn up your volume (or connect headphones) and click <b>Test the sound</b> again. If you still hear nothing after 2 tries, STOP and contact Maciej.';
+  };
+  document.getElementById('twin').onclick = () => {
+    const w = Math.floor(screen.availWidth / 2);
+    const tw = window.open('about:blank', 'windowTest', 'width=' + w + ',height=' + screen.availHeight + ',left=' + w + ',top=0');
+    res.style.display = 'block';
+    if (!tw || tw.closed) {
+      res.innerHTML = '<b>Pop-ups are blocked.</b><ol><li>Click the pop-up icon at the right end of Chrome\'s address bar.</li><li>Select <b>Always allow pop-ups</b> and click <b>Done</b>.</li><li>Click <b>Test the survey window</b> again.</li></ol><p>If pop-ups are still blocked after 2 tries, STOP and contact Maciej.</p>';
+      return;
+    }
+    tw.document.write('<br><br><p style="font:32px sans-serif;padding:20px"><b>Test window OK.</b><br>Closes in 4 seconds.</p>');
+    setTimeout(() => { try { tw.close(); } catch (e) {} }, 4000);
+    res.innerHTML = 'Did a test window open on the right so you could see this guide on the left and the test window on the right at the same time? (It closes after 4 seconds.) If NO window opened, allow pop-ups and click <b>Test the survey window</b> again. If the test window still covers this guide or opens as a tab after 2 tries, STOP and contact Maciej.';
+  };
+  document.getElementById('gotest').onclick = () => { state.tab = TESTS[0].id; save(); render(); };
+}
+
+function renderTest(test) {
+  const i = state.step[test.id] || 0;
+  const step = test.steps[i];
+  const banner = '<div class="banner ' + test.copy + '">' + test.title + ': ' + test.name + ' (' + copyName(test.copy) + ')</div>';
+  const count = '<div class="stepcount">Step ' + (i + 1) + ' of ' + test.steps.length + '</div>';
+  const prevType = i > 0 ? test.steps[i - 1].type : '';
+  const canGoBack = step.type !== 'at' && (prevType === 'rec' || prevType === 'shot');
+  const tools = '<div class="tools"><button class="btn small" id="restart">Start this test again</button>' +
+                (canGoBack ? '<button class="btn small" id="back">Back one step</button>' : '') + '</div>';
+  const restartNote = '<p class="note">Made a mistake? Click <b>Start this test again</b> at the bottom. Stuck? Contact Maciej.</p>';
+  let body = reloadNote;
+  reloadNote = '';
+
+  if (step.type === 'info') body += step.html + '<button class="btn go" id="next">' + step.btnLabel + '</button>';
+  if (step.type === 'open') {
+    body += (CHROME_OK ? '' : USE_CHROME) + NO_CLICK +
+           '<p class="big">' + test.title + ' (about ' + step.minutes + ' min)</p>' +
+           '<p><b>Read these instructions before you open the survey.</b></p>' +
+           '<p>Below is what you will do on the next screens. Nothing is timed yet. Read all steps below first, then click <b>Open the survey</b> at the bottom.</p>' +
+           step.extra +
+           '<button class="btn go" id="openbtn">Open the survey</button><div id="openmsg"></div>' + restartNote;
+  }
+  if (step.type === 'reopen') {
+    body += NO_CLICK +
+           '<p><b>Read these instructions before you open the survey again.</b></p>' +
+           '<p>Below is what you will do on the next screens. Nothing is timed yet. Read all steps below first, then click <b>Open the survey again</b> at the bottom.</p>' +
+           step.extra +
+           '<button class="btn go" id="openbtn">Open the survey again</button><div id="openmsg"></div>';
+  }
+  if (step.type === 'start') {
+    body += (step.alarm || READ_FIRST_CLICK) + step.html +
+            '<button class="btn huge" id="startbtn">' + step.label + '</button>';
+  }
+  if (step.type === 'at') {
+    /* Keep timed screens clean: hint + highlighted question/action ABOVE the giant countdown number; NO text wall below the countdown. */
+    body += (step.hint ? '<p class="note" style="text-align:center">' + step.hint + '</p>' : '') +
+           '<div class="action" id="action">' + step.action + '</div>' +
+           '<div class="count" id="count"></div>' +
+           '<div id="manualwrap" style="display:none"><button class="btn go" id="manualnext">I finished all 4 moves. Next step</button></div>';
+  }
+  if (step.type === 'rec') {
+    const rowNum = step.cell.slice(1);
+    body += step.read +
+           SHEET_PART(
+             '<ol>' +
+             '<li>Switch to the Google Sheet tab and click <b>Results</b> at the bottom.</li>' +
+             '<li>Click <b>cell <span class="cell">' + step.cell + '</span></b> (Row ' + rowNum + ': ' + step.desc + ').</li>' +
+             '<li>Type ' + step.what + ' and press <b>Enter</b>.</li>' +
+             (step.ifNone ? '<li>' + step.ifNone + '</li>' : '') +
+             '</ol>') +
+           '<button class="btn go" id="next">I typed it. Next step</button>';
+  }
+  if (step.type === 'shot') {
+    body += step.what +
+           SHEET_PART(
+             '<ol>' +
+             '<li>Switch to the Google Sheet tab and click <b>Screenshots</b> at the bottom.</li>' +
+             '<li>Click <b>cell <span class="cell">' + step.cell + '</span></b> (directly below <b>' + step.label + '</b>).</li>' +
+             '<li>In the top menu of Google Sheets, click <b>Insert</b>, then <b>Image</b>, then <b>Insert image in cell</b>.</li>' +
+             '<li>On the <b>Upload</b> tab, click <b>Browse</b>, select the screenshot file you just saved, and click <b>Open</b>.</li>' +
+             '<li>Wait until the image appears inside the cell. If <b>Image</b> is grayed out, sign in to Google at the top right of Google Sheets first. If you still cannot insert the image, <b>STOP</b> and contact Maciej.</li>' +
+             '</ol>') +
+           '<button class="btn go" id="next">I inserted it. Next step</button>';
+  }
+  if (step.type === 'phone') {
+    const phoneTid = currentAttempt[test.id]
+      ? ('RA_' + state.sessionId + '_' + test.id + '_a' + currentAttempt[test.id])
+      : nextTestId(test, false);
+    const url = surveyUrl(test.copy, phoneTid);
+    body += NO_TAP +
+           '<p class="big">' + test.title + ' (about ' + step.minutes + ' min &mdash; PHONE)</p>' +
+           '<ol>' +
+           '<li>Keep this guide open on your computer.</li>' +
+           '<li>If an old survey tab is open on your phone, close it first.</li>' +
+           '<li>Click <b>Copy the link</b> below and send the link to your phone (using email or a message app):</li>' +
+           '</ol>' +
+           '<p class="url">' + url + '</p>' +
+           '<button class="btn" id="copy" data-url="' + url + '">Copy the link</button> <span id="copymsg"></span>' +
+           '<ol start="4">' +
+           '<li>Open the link on your phone and wait for page 1 to finish loading.</li>' +
+           '<li>Click <b>Page 1 is open on my phone. Next step</b> below.</li>' +
+           '</ol>' +
+           '<button class="btn go" id="next">Page 1 is open on my phone. Next step</button>' + restartNote;
+  }
+  if (step.type === 'close') {
+    body += DO_NOT_CLOSE_YET +
+           '<ol>' +
+           '<li>Click ' + fwdBtn(test.copy) + ' 1 time in the survey window.</li>' +
+           '<li>Wait for: <b>"Your response has been recorded."</b></li>' +
+           '<li>Click <b>Close the survey window and finish</b> below.</li>' +
+           '</ol>' +
+           '<button class="btn go" id="closebtn">Close the survey window and finish</button>';
+  }
+  if (step.type === 'finish') body += '<p>Click <b>Finish the test</b> below to finish this test.</p><button class="btn go" id="finishbtn">Finish the test</button>';
+
+  el(banner + count + '<div class="card">' + body + '</div>' + tools);
+
+  const next = () => { stopTimers(); state.step[test.id] = i + 1; save(); render(); };
+  const q = (id) => document.getElementById(id);
+  if (q('next')) q('next').onclick = next;
+  if (q('manualnext')) q('manualnext').onclick = next;
+  if (q('restart')) q('restart').onclick = () => {
+    if (!confirm('Start this test again from Step 1?')) return;
+    stopTimers(); phaseT0 = null; closeSurvey(); surveyWinName = null;
+    delete currentAttempt[test.id];
+    state.step[test.id] = 0; save(); render();
+  };
+  if (q('back')) q('back').onclick = () => { stopTimers(); state.step[test.id] = i - 1; save(); render(); };
+  if (q('openbtn')) q('openbtn').onclick = () => {
+    unlockAudio();
+    if (!CHROME_OK) { q('openmsg').innerHTML = '<div class="warn">STOP: Open this page in Google Chrome.</div>'; return; }
+    if (configProblems().length) { q('openmsg').innerHTML = '<div class="warn">STOP: Survey links are missing. Contact Maciej.</div>'; return; }
+    if (step.type === 'reopen' && !QA_MODE && (!surveyWin || surveyWin.closed)) {
+      q('openmsg').innerHTML = '<div class="warn">The survey window was closed. Click <b>Start this test again</b>.</div>'; return;
+    }
+    const opened = openSurvey(test, step.type === 'reopen');
+    if (!opened && !QA_MODE) {
+      q('openmsg').innerHTML = '<div class="warn">Pop-ups are blocked. Click the pop-up icon at the right end of Chrome\'s address bar, select <b>Always allow pop-ups</b>, click <b>Done</b>, then click <b>Open the survey</b> again. If it is still blocked, contact Maciej.</div>'; return;
+    }
+    next();
+  };
+  if (q('startbtn')) q('startbtn').onclick = () => { unlockAudio(); phaseT0 = performance.now(); next(); };
+  if (q('copy')) q('copy').onclick = () => {
+    const u = q('copy').dataset.url;
+    (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(
+      () => { q('copymsg').textContent = 'Copied.'; },
+      () => { q('copymsg').textContent = 'Select the link above and copy it.'; });
+  };
+  if (q('closebtn')) q('closebtn').onclick = () => { closeSurvey(); finishTest(test); };
+  if (q('finishbtn')) q('finishbtn').onclick = () => finishTest(test);
+  if (step.type === 'at') runCountdown(test, step, next);
+}
+
+function runCountdown(test, step, next) {
+  const countEl = document.getElementById('count');
+  if (phaseT0 === null) {
+    countEl.innerHTML = '';
+    document.getElementById('action').innerHTML = '<div class="warn">Timer stopped. Click <b>Start this test again</b>.</div>';
+    return;
+  }
+  const remaining0 = step.t - (performance.now() - phaseT0) / 1000;
+  if (remaining0 < -0.5) {
+    document.getElementById('action').innerHTML = '<div class="warn">Too late for this step. Click <b>Start this test again</b>.</div>';
+    countEl.innerHTML = '';
+    return;
+  }
+  [3, 2, 1].forEach(k => beepAt(remaining0 - k, 880, 0.12));
+  beepAt(remaining0, 1320, 0.45);
+  let nowShown = false;
+  const tick = () => {
+    const elapsed = (performance.now() - phaseT0) / 1000;
+    const rem = step.t - elapsed;
+    if (rem > 3) { countEl.className = 'count'; countEl.textContent = Math.ceil(rem); }
+    else if (rem > 0) { countEl.className = 'count'; countEl.textContent = 'in ' + Math.ceil(rem); }
+    else if (!nowShown) {
+      nowShown = true;
+      countEl.className = 'count now'; countEl.textContent = 'NOW';
+      if (step.manualNext) {
+        const mw = document.getElementById('manualwrap');
+        if (mw) mw.style.display = 'block';
+      } else {
+        advanceTimer = setTimeout(next, 1500);
+      }
+    }
+  };
+  tick();
+  ticker = setInterval(tick, 100);
+}
+
+function finishTest(test) {
+  stopTimers(); phaseT0 = null;
+  state.done[test.id] = true;
+  state.step[test.id] = 0;
+  const idx = TESTS.indexOf(test);
+  const nextTest = TESTS[idx + 1];
+  save(); renderTabs();
+  el('<div class="banner ' + test.copy + '">' + test.title + ' is finished.</div><div class="card">' +
+     '<p class="big">' + test.title + ' is done.</p>' +
+     (nextTest ? '<button class="btn go" id="nt">Go to ' + nextTest.title + '</button>'
+               : '<p class="big">All 8 tests are done. Final check:</p>' +
+                 '<ol>' +
+                 '<li>Switch to the Google Sheet tab.</li>' +
+                 '<li>On <b>Results</b>, check that every cell from <b>' + FIRST_CELL + '</b> to <b>' + LAST_CELL + '</b> has an answer.</li>' +
+                 '<li>On <b>Screenshots</b>, check that every cell from <b>B2</b> to <b>J2</b> has a visible image.</li>' +
+                 '<li>Contact Maciej to say you are finished (and list any missing cell).</li>' +
+                 '</ol>') +
+     '</div>');
+  if (nextTest) document.getElementById('nt').onclick = () => { state.tab = nextTest.id; save(); render(); };
+}
+
+function render() {
+  renderTabs();
+  if (state.tab === 'S') return renderSetup();
+  const test = TESTS.find(t => t.id === state.tab);
+  if (!test) { state.tab = 'S'; return renderSetup(); }
+  const s = test.steps[state.step[test.id] || 0];
+  if (!s || (s.type === 'at' && phaseT0 === null)) { state.step[test.id] = 0; save(); }
+  renderTest(test);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') { const b = document.getElementById('startbtn'); if (b) { e.preventDefault(); b.click(); } }
+});
+render();
+</script>
+</body>
+</html>
